@@ -1569,10 +1569,13 @@ NodeId Statements::handlers(const Cx &cx, const StmtTree &s, NodeId tried, bool 
         return cx.fail(variable_loc, "cannot catch exceptions by rvalue reference");
       if (caught->isVoid())
         return cx.fail(variable_loc, "cannot catch incomplete type 'void'");
-      if (!u.nodes.requireComplete(cx, caught, variable_loc, "cannot catch incomplete type") ||
-          (!type->isReference() && !u.classes.checkConcrete(cx, type, variable_loc)))
+      // template <class T> void f() { struct Local {}; try { g(); } catch (Local &) {} }
+      const QualType pointee = elementOf(caught->isPointer() ? caught.element() : caught);
+      const bool is_open = pointee->isRecord() && as<Class>(pointee->record)->is_open;
+      if (!is_open && (!u.nodes.requireComplete(cx, caught, variable_loc, "cannot catch incomplete type") ||
+                       (!type->isReference() && !u.classes.checkConcrete(cx, type, variable_loc))))
         return Bad;
-      if (type->isPointer() && (type.element()->isRecord() || type.element()->isArray()) &&
+      if (!is_open && type->isPointer() && (type.element()->isRecord() || type.element()->isArray()) &&
           !u.nodes.requireComplete(cx, type.element(), variable_loc, "cannot catch pointer to incomplete type"))
         return Bad;
       Var *v = u.init.createLocal(cx, type, t->name, variable_loc);
@@ -1581,7 +1584,7 @@ NodeId Statements::handlers(const Cx &cx, const StmtTree &s, NodeId tried, bool 
         u.type_trees.noteWritten(cx, *v, *t->type, type);
       v->function = cx.function();
       info.variable = v;
-      if (type->isRecord()) {
+      if (type->isRecord() && !is_open) {
         // It is a copy.
         const QualType own = type.unqualified();
         info.object = u.nodes.opaque(cx, u.types.pointerTo(own), variable_loc);

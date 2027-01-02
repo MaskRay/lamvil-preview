@@ -316,3 +316,18 @@ void inner(int i) {
     int i;
   }
 }
+// A local class of a function template, which is complete only in an instance.
+template <class T> int catchLocal(T f) {
+  struct Local { int i; };
+  struct Thrower { void operator()() const { throw Local{1}; } };
+  try {
+    f(Thrower());
+  } catch (const Local &l) {
+    return l.i;
+  } catch (Local *p) {
+    return p->i;
+  } catch (Local l) {
+    return l.i;
+  }
+  return 0;
+}
