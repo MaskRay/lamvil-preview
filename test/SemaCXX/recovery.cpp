@@ -392,3 +392,17 @@ template <class T> struct U {
 };
 template struct U<int>::M;
 } // namespace member_kind_mismatch
+
+// A variable of a type that is not declared is declared, also if clang takes the statement for an expression.
+#ifdef __lamvil__
+namespace qualified {
+template <class T> struct Known {};
+int variables(int n) {
+  qualified::Absent simple; // expected-error {{no type named 'Absent' in namespace 'qualified'}}
+  qualified::Absent2<int> of_template; // expected-error {{no member named 'Absent2' in namespace 'qualified'}}
+  qualified::Absent3<int> *pointer = &n; // expected-error {{no member named 'Absent3' in namespace 'qualified'}}
+  qualified::Known<int>::Absent4 initialized(n); // expected-error {{no type named 'Absent4' in 'qualified::Known<int>'}}
+  return simple + of_template.size() + *pointer + initialized;
+}
+} // namespace qualified
+#endif

@@ -304,7 +304,9 @@ const Token *Parser::lastOf(const Token *name) {
 void Parser::Recovery::declareNames(const Token *end) {
   if (!p.failed_at)
     return;
-  end = std::min(end, p.failed_at);
+  // In N::Unknown x; the error is in front of x. In other declarations, what is behind it can be wrong, too.
+  if (!start->is(Tok::Identifier) && !start->is(Tok::ColonColon))
+    end = std::min(end, p.failed_at);
   Scope *const place = p.declarationScope();
   const Token *first = start + 1;
   if (start->is(Tok::Template) && first->is(Tok::Less))

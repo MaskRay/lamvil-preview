@@ -76,7 +76,9 @@ void f() {
   int w = v, w2 = 1; // expected-error {{reference to 'v' is ambiguous}}
   w2 = v ? 1 : 2; // expected-error {{reference to 'v' is ambiguous}}
   T y = 3; // expected-error {{reference to 'T' is ambiguous}}
-  y = 4; // expected-error {{use of undeclared identifier 'y'}}
+#ifdef __lamvil__ // clang: use of undeclared identifier 'y'
+  y = 4;
+#endif
 }
 struct Der : X {};
 struct Der2 : Tm<int> {}; // expected-error {{reference to 'Tm' is ambiguous}}
