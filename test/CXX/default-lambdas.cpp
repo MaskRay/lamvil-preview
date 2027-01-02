@@ -117,6 +117,10 @@ static_assert(__is_same(InNamespace, InNamespace::Self));
 template <class T, auto L = [] { return sizeof(T); }> struct DefaultClosure : OfClosure<L> {};
 using OfInt = DefaultClosure<int>;
 static_assert(__is_same(OfInt::Self, OfInt::Self) && !__is_same(OfInt::Self, DefaultClosure<int>::Self));
+// The base has the members that the class names.
+struct DerivedOfClosure : OfClosure<[] { return 5; }> {
+  Self *get() { return this; }
+};
 int countNamed() {
   using InBlock = OfClosure<[] { return 4; }>;
   static_assert(__is_same(InBlock, InBlock::Self));

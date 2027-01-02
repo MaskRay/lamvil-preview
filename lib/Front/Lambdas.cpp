@@ -522,9 +522,13 @@ NodeId Lambdas::check(const Cx &cx, const LambdaTree &l, SourceLoc loc) {
     env.outer = cx.env, env.open = cx.env ? cx.env->open : 0;
     own.env = &env;
   }
+  // struct B : C<[] {}> {}; The parser evaluates the base for each name that it looks up in B.
+  bool has_one_type = true;
+  for (const Env *env = cx.default_of ? nullptr : cx.env; env; env = env->outer)
+    has_one_type &= env->kind == Env::OfClass;
   const std::pair key(std::pair(cx.default_of, &l), cx.pack_index);
-  const auto known = cx.default_of ? u.default_lambdas.find(key) : u.default_lambdas.end();
-  const bool is_known = known != u.default_lambdas.end();
+  const auto known = has_one_type ? u.closure_types.find(key) : u.closure_types.end();
+  const bool is_known = known != u.closure_types.end();
   Class *const created = is_known ? known->second : createClass(cx, l, own.env, loc);
   if (!created)
     return Bad;
@@ -614,8 +618,8 @@ NodeId Lambdas::check(const Cx &cx, const LambdaTree &l, SourceLoc loc) {
   r.completed = State::Known;
   if (!tmpl && !u.decls.checkDefaultArguments(cx, f))
     return Bad;
-  if (cx.default_of)
-    u.default_lambdas[key] = &r;
+  if (has_one_type)
+    u.closure_types[key] = &r;
   return objectOf(cx, r, values, loc);
 }
 

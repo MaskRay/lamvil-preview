@@ -1626,8 +1626,9 @@ public:
   // For each function in `enable_conditions`, the declaration with the attribute, which has the parameters.
   std::unordered_map<const Function *, const FunctionTree *> condition_trees;
   DenseMap<std::pair<const Decl *, const Identifier *>, uint32_t> local_numbers;
-  // The classes of lambdas by Cx::default_of and Cx::pack_index: all uses of a default argument have the same.
-  DenseMap<std::pair<std::pair<const Decl *, const LambdaTree *>, int32_t>, Class *> default_lambdas;
+  // The closure types of lambda-expressions by Cx::default_of and Cx::pack_index. All uses of a default argument have
+  // the same, and so have all evaluations outside of templates and functions, for which `default_of` is null.
+  DenseMap<std::pair<std::pair<const Decl *, const LambdaTree *>, int32_t>, Class *> closure_types;
   // Functions and variables of the file that only blocks declare, and builtin functions that a call has declared.
   std::unordered_map<const Identifier *, Entity *> block_externals;
   // Definitions of extern "C" functions: a declaration in another namespace is the same function.
