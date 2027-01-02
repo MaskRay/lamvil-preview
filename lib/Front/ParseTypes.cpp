@@ -1476,7 +1476,9 @@ bool Parser::isParameterClause(const Token *open, Typename rule, bool may_be_val
     return true;
   if (!start && !start.names_dependent) {
     // What is said about an unknown type is better if the clause is read.
-    const bool is_name = rule != Typename::ByScope && at(Tok::Identifier);
+    // int *p(__null); and int i(__builtin_abs(-1)); use names that no declaration has.
+    const bool is_name = rule != Typename::ByScope && at(Tok::Identifier) && !t->ident->builtin &&
+                         t->ident->name != "__null" && !isTrait(t);
     const Symbol *s = is_name ? lookup(t->ident, Want::Any).symbol : nullptr;
     // int i(f<int>(x)); calls a function that is found by its arguments.
     const Token *const behind = is_name && !s && peek().is(Tok::Less) ? afterArgs(t + 1) : nullptr;

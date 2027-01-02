@@ -30,3 +30,7 @@ void types() {
 void unknown() {
   X<int>::q *p; // expected-error {{no type named 'q' in 'X<int>'}}
 }
+// Names without a declaration are values, so these are no functions.
+int *null(__null);
+constexpr int absolute(__builtin_abs(-3)), is_class(__is_class(X<int>));
+static_assert(absolute == 3 && is_class == 1 && sizeof(null) == sizeof(int *));
