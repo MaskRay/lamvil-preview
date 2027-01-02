@@ -462,8 +462,11 @@ static bool isSameMember(const Decl &a, const Decl &b) {
   auto template_of = [](const Record &r) {
     return r.instance && r.instance->from ? r.instance->from : as<Class>(r).tmpl;
   };
-  return as<Class>(in_a)->is_open ? template_of(*in_a) && template_of(*in_a) == template_of(*in_b)
-                                  : isSameMember(*in_a, *in_b);
+  if (!as<Class>(in_a)->is_open)
+    return isSameMember(*in_a, *in_b);
+  // The open class of a partial specialization and its instances have the same tree, but not the same template.
+  return as<Class>(in_a)->tree == as<Class>(in_b)->tree ||
+         (template_of(*in_a) && template_of(*in_a) == template_of(*in_b));
 }
 
 // Whether `d`, which is in `in`, is one of the members of all instances that a friend declaration names.

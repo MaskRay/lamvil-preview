@@ -49,3 +49,19 @@ class Own {
   typedef int Type;
   Bar<Own> x;
 };
+
+// The friend is a member template of a partial specialization.
+template <class T, class = void> struct Policy;
+template <class T> struct Policy<T, void> {
+  template <class U> class Table {
+    template <class> friend class Table;
+    struct Private {};
+    template <class V> struct Inner {
+      using type = typename Table<V>::Private;
+    };
+
+  public:
+    using type = typename Inner<char>::type;
+  };
+};
+Policy<int>::Table<int>::type of_friend_table;
