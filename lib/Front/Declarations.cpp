@@ -2146,6 +2146,9 @@ bool Declarations::complete(Class &c) {
     return c.is_complete;
   if (isTypingMember(c))
     return ++num_unfinished, false;
+  completeInstance(Templates::classAround(c.scope));
+  if (c.is_complete || c.completed != State::Unknown)
+    return c.is_complete;
   // As where every class is completed at its definition, before anything can ask for the specialization. Not within the
   // completion of a class, as one of the arguments can have a member of it:
   //   struct A { Ptr<B> b; };   struct B { A a; };
@@ -2673,6 +2676,11 @@ void Declarations::checkPattern(ClassTree &t) {
   }
 }
 
+void Declarations::completeInstance(Class *c) {
+  if (c && c->tree && c->tree->is_templated && !num_completing)
+    completeUnlessTyping(*c);
+}
+
 void Declarations::completeUnlessTyping(Class &c) {
   if (!isTypingMember(c))
     complete(c);
@@ -2791,6 +2799,9 @@ bool Declarations::isNoexcept(const Function &function) {
     return u.classes.isImplicitNoexcept(f);
   if (u.isStackLow())
     return u.templates.failDepth(u.loud, f.loc);
+  completeInstance(as<Class>(f.parent));
+  if (f.exception_known != State::Unknown)
+    return f.type.isNoexcept();
   f.exception_known = State::InProgress, f.is_exception_known = true;
   u.classes.createThis(f);
   Scratch scratch;
@@ -2879,6 +2890,7 @@ NodeId Declarations::defaultArgument(const Cx &outer, Fn &f, size_t param, Sourc
     return outer.errors->silence(), Bad;
   if (tree.init.empty())
     return outer.fail(loc, "default argument is used before the class is complete");
+  completeInstance(as<Class>(f.parent));
   if (p.is_evaluating)
     return outer.fail(loc, "recursive evaluation of a default argument");
   p.is_evaluating = true;

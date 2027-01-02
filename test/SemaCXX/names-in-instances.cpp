@@ -286,4 +286,23 @@ template <class T> struct InSeveralEnums {
 };
 static_assert(InSeveralEnums<int>::before == 1 && InSeveralEnums<int>::behind == sizeof(long), "");
 static_assert(int(InSeveralEnums<int>::Scoped::enumerator) == sizeof(long), "");
+// The class is complete before its exception specifications, default arguments and member classes are instantiated, so
+// that Known<S> does not need S, and S does not need Known<S>, while the specialization of Known is chosen.
+template <class T, class = void> struct Known { static constexpr int value = 1; };
+template <class T> struct Known<T, decltype(void(T::absent))> { static constexpr int value = 2; };
+template <class T> struct Specification {
+  static void function() noexcept(Known<Specification>::value == 1);
+  char array[Known<Specification>::value];
+};
+static_assert(noexcept(Specification<int>::function()), "");
+template <class T> struct DefaultArgument {
+  static constexpr int function(int i = Known<DefaultArgument>::value) { return i; }
+  char array[Known<DefaultArgument>::value];
+};
+static_assert(DefaultArgument<int>::function() == 1, "");
+template <class T> struct MemberClass {
+  struct Inner { char array[Known<MemberClass>::value]; };
+  char array[Known<MemberClass>::value];
+};
+static_assert(sizeof(MemberClass<int>::Inner) == 1, "");
 } // namespace later_members

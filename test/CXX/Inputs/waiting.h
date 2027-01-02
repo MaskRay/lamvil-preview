@@ -433,3 +433,12 @@ struct Entry {
 struct EntryBlock {
   friend EntryList<Entry, EntryBlock>::iterator Entry::erase();
 };
+// The member class of Row is needed for a base of RowVector<Row::Entry>, while that is being completed: that must not
+// complete Row, which needs the vector.
+template <class T, bool = __is_trivially_copyable(T)> struct RowBase { T *begin; };
+template <class T> struct RowVector : RowBase<T> { ~RowVector(); int size; };
+struct Row {
+  struct Entry { int i; Entry(int); };
+  RowVector<Entry> entries;
+  RowVector<RowVector<Entry>> rows;
+};

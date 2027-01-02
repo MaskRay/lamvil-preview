@@ -830,6 +830,10 @@ struct Declarations : Part {
   bool isTypingMember(const Class &c);
   // Completes the class unless the type of a member is being computed, as the rest of the class may need that type.
   void completeUnlessTyping(Class &c);
+  // Completes an instance of a template before the definition of a member class, a default argument or an exception
+  // specification in it is instantiated. What that names can need the instance, which can need the same: a partial
+  // specialization that is being chosen. `c` can be null. Does nothing while a class is being completed.
+  void completeInstance(Class *c);
   bool complete(EnumDecl &e);
   // C23.
   bool isSameTag(QualType a, QualType b, bool is_anonymous);

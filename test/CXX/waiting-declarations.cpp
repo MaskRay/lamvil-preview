@@ -99,6 +99,8 @@ int caught() {
   }
 }
 template struct n::Chars<char>;
+struct HasRowVector { RowVector<Row::Entry> entries; };
+static_assert(sizeof(HasRowVector) == 2 * sizeof(void *), "");
 int elsewhere() __asm__("_ZN1n9ElsewhereIcE3getEv");
 int elsewhere() { return 3; }
 Symbol Manager::find(int a, int b) { return Symbol(10 * a + b + first); }
