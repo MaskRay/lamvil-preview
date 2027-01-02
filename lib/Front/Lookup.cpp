@@ -707,6 +707,14 @@ static bool isInside(const Cx &cx, const Record &r) {
   return false;
 }
 
+// Whether the class that the parser has bound `n` to is `scope` or a base of it. The parser evaluates the scope by
+// itself, and can only get another class by mistake. True if the bases of `scope` are not known.
+[[maybe_unused]] static bool hasClassOf(const NameTree &n, QualType scope) {
+  const Class *const c = n.in() && scope->isRecord() ? as<Class>(scope->record) : nullptr;
+  return !c || c == n.in() || scope->is_dependent || c->is_open || n.in()->is_open || c->bases_known != State::Known ||
+         isDerivedFrom(*c, *n.in());
+}
+
 bool Lookup::scopeType(const Cx &cx, const NameTree &n, QualType &type) {
   type = {};
   if (const Class *c = localClass(cx, n))
@@ -715,6 +723,7 @@ bool Lookup::scopeType(const Cx &cx, const NameTree &n, QualType &type) {
     // Do not complete a class that the name is in: that can need the type of this name.
     if (type && type->isRecord() && !cx.is_encoded && !isInside(cx, *type->record))
       completeNamed(as<Class>(*type->record));
+    assert(!type || hasClassOf(n, type));
     return bool(type);
   };
   if (n.scope_type())
