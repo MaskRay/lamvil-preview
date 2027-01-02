@@ -100,3 +100,32 @@ void local_vectors() {
   typedef float Vector __attribute__((vector_size(8)));
   static_assert(SizeOfVector<Vector>::value == 2);
 }
+
+// A member is const in a const member function, also in a template.
+template <class T> struct IsConst { static constexpr bool value = false; };
+template <class T> struct IsConst<const T &> { static constexpr bool value = true; };
+template <class T> struct ConstMember {
+  int member;
+  void f() const {
+    auto &r = member;
+    auto &q = this->member;
+    static_assert(IsConst<decltype(r)>::value && IsConst<decltype(q)>::value);
+    [&] {
+      auto &s = member;
+      static_assert(IsConst<decltype(s)>::value);
+    }();
+  }
+  void g() {
+    auto &r = member;
+    static_assert(!IsConst<decltype(r)>::value);
+  }
+};
+template struct ConstMember<int>;
+struct ConstMemberTemplate {
+  int member;
+  template <class T> void f(T) const {
+    auto &r = member;
+    static_assert(IsConst<decltype(r)>::value);
+  }
+};
+template void ConstMemberTemplate::f(int) const;

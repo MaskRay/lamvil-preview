@@ -896,13 +896,14 @@ bool Declarations::enterOutline(Cx &cx, const FunctionTree &t) {
         cx.env = env;
       }
     }
-  } else if (t.owner && !t.is_templated) {
+  } else if (t.owner) {
     Class *const owner = u.lookup.classOfTree(cx, *t.owner);
     if (!owner)
       return false;
-    cx.env = owner->inner;
+    if (!t.is_templated)
+      cx.env = owner->inner;
     // Nothing may have needed the bases yet, whose members the body names.
-    if (u.cursor)
+    if (u.cursor && !t.is_templated)
       completeBases(*owner);
     // The type is still null while its parameters are read.
     if (t.type && !t.isStaticMember())
