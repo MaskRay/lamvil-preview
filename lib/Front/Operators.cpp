@@ -1578,7 +1578,10 @@ NodeId Operators::memberAccess(const Cx &cx, NodeId a, NodeId b, bool is_arrow, 
     if (cx.typeOf(a).quals() & ~member_type->method_quals & QualType::Mask & ~unsigned(QualType::Restrict))
       return cx.fail(loc, "the pointed-to function drops the qualifiers of the object");
     const unsigned ref = member_type->ref_qualifier;
-    if ((ref == 2 && !is_rvalue) || (ref == 1 && is_rvalue && member_type->method_quals != QualType::Const))
+    // An rvalue and a pointer to a function with "const &" is an extension before C++20.
+    const bool takes_rvalue =
+        member_type->method_quals == QualType::Const && (u.since(LangOptions::CXX20) || !cx.rejectsExtensions());
+    if ((ref == 2 && !is_rvalue) || (ref == 1 && is_rvalue && !takes_rvalue))
       return cx.fail(loc, "the ref-qualifier of the pointed-to function does not fit the object");
     NodeId object =
         u.nodes.cast(cx, u.init.addressOfObject(cx, a, loc),

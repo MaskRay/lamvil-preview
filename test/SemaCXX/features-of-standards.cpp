@@ -29,3 +29,15 @@
 #if __has_feature(c_static_assert) || __has_feature(c_fixed_enum)
 #error C
 #endif
+
+// A pointer to a function with "const &" and an rvalue: C++20, and an extension before it that SFINAE does not use.
+struct RefQualified {
+  void f() const &;
+};
+template <class T> T &&object();
+template <class T> auto call(int) -> decltype((object<T>().*&RefQualified::f)(), 1L);
+template <class T> char call(...);
+static_assert((sizeof(call<RefQualified>(0)) == 1) == (__cplusplus < 202002L), "");
+static_assert((sizeof(call<const RefQualified>(0)) == 1) == (__cplusplus < 202002L), "");
+static_assert(sizeof(call<const RefQualified &>(0)) == sizeof(long), "");
+void callConstRef() { (RefQualified().*&RefQualified::f)(); }
