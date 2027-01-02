@@ -109,13 +109,11 @@ namespace n116 { struct D : B { using B::f, B::f; }; } // expected-error {{redec
 namespace n117 { struct D : B { using B::f; static int f; }; } // expected-error {{declaration conflicts with target of using declaration already in scope}}
 namespace n118 { struct D : B { using B::f; typedef int f; }; } // expected-error {{redefinition of 'f' as different kind of symbol}}
 namespace n119 { struct D : B { using B::f; struct f {}; }; }
-namespace n120 { struct D : B { using B::f; enum { f }; }; }
 namespace n122 { struct D : B { using B::f; template <class T> void f(T); }; }
 namespace n124 { struct D : B { using B::m; void m(); }; } // expected-error {{declaration conflicts with target of using declaration already in scope}}
 namespace n125 { struct D : B { using B::m; static int m; }; } // expected-error {{declaration conflicts with target of using declaration already in scope}}
 namespace n126 { struct D : B { using B::m; typedef int m; }; } // expected-error {{redefinition of 'm' as different kind of symbol}}
 namespace n127 { struct D : B { using B::m; struct m {}; }; }
-namespace n128 { struct D : B { using B::m; enum { m }; }; }
 namespace n131 { struct D : B { using B::s; int s; }; }
 namespace n132 { struct D : B { using B::s; static int s; }; } // expected-error {{declaration conflicts with target of using declaration already in scope}}
 namespace n133 { struct D : B { using B::s; void s(); }; } // expected-error {{declaration conflicts with target of using declaration already in scope}}
@@ -128,7 +126,6 @@ namespace n142 { struct D : B { using B::N; typedef B::N N; }; }
 namespace n143 { struct D : B { using B::e; int e; }; }
 namespace n144 { struct D : B { using B::e; void e(); }; } // expected-error {{declaration conflicts with target of using declaration already in scope}}
 namespace n145 { struct D : B { using B::e; static int e; }; } // expected-error {{declaration conflicts with target of using declaration already in scope}}
-namespace n146 { struct D : B { using B::e; enum { e }; }; }
 namespace n147 { struct D : B { using B::E; enum E { e }; }; } // expected-error {{declaration conflicts with target of using declaration already in scope}}
 namespace n155 { struct D : B { static int f; using B::f; }; } // expected-error {{target of using declaration conflicts with declaration already in scope}}
 namespace n156 { struct D : B { typedef int f; using B::f; }; } // expected-error {{target of using declaration conflicts with declaration already in scope}}

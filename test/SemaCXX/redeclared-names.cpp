@@ -96,7 +96,6 @@ namespace n85 { template <class T> concept N = true; template <class T> using N 
 namespace n86 { template <class T> concept N = true; using MC::N; }
 namespace n87 { template <class T> concept N = true; template <class T> struct N<T *>; } // expected-error {{identifier followed by '<' indicates a class template specialization but 'N' refers to a concept}}
 namespace n88 { template <class T> concept N = true; template <> struct N<int>; } // expected-error {{identifier followed by '<' indicates a class template specialization but 'N' refers to a concept}}
-namespace n89 { using MV::N; enum { N }; }
 namespace n90 { using MV::N; typedef int N; } // expected-error {{redefinition of 'N' as different kind of symbol}}
 namespace n91 { using MV::N; template <class T> struct N; } // expected-error {{declaration conflicts with target of using declaration already in scope}}
 namespace n92 { using MV::N; template <class T> struct N {}; } // expected-error {{declaration conflicts with target of using declaration already in scope}}
@@ -210,15 +209,12 @@ namespace n201 { void f() { enum N {}; using MX::N; } }
 namespace n202 { void f() { typedef char N; using N = int; } } // expected-error {{typedef redefinition with different types ('int' vs 'char')}}
 namespace n203 { void f() { using N = int; typedef char N; } } // expected-error {{type alias redefinition with different types ('char' vs 'int')}}
 namespace n204 { void f() { namespace N = M; using MT::N; } }
-namespace n205 { void f() { using MV::N; enum { N }; } }
 namespace n206 { void f() { using MV::N; typedef int N; } } // expected-error {{redefinition of 'N' as different kind of symbol}}
 namespace n207 { void f() { using MV::N; typedef char N; } } // expected-error {{redefinition of 'N' as different kind of symbol}}
 namespace n208 { void f() { using MV::N; using N = int; } } // expected-error {{redefinition of 'N' as different kind of symbol}}
 namespace n209 { void f() { using MV::N; namespace N = M; } } // expected-error {{redefinition of 'N' as different kind of symbol}}
 namespace n210 { void f() { using MV::N; using MF::N; } }
-namespace n211 { void f() { using MF::N; enum { N }; } }
 namespace n212 { void f() { using MF::N; typedef int N; } } // expected-error {{redefinition of 'N' as different kind of symbol}}
-namespace n213 { void f() { using MT::N; enum { N }; } }
 namespace n214 { void f() { using MT::N; typedef char N; } } // expected-error {{typedef redefinition with different types ('char' vs 'int')}}
 namespace n215 { void f() { using MT::N; namespace N = M; } } // expected-error {{redefinition of 'N' as different kind of symbol}}
 namespace n216 { void f() { using MC::N; typedef int N; } } // expected-error {{typedef redefinition with different types ('int' vs 'MC::N')}}
@@ -227,7 +223,6 @@ namespace n218 { void f() { using MC::N; using MX::N; } }
 namespace n219 { void f() { using MX::N; struct N; } } // expected-error {{declaration conflicts with target of using declaration already in scope}}
 namespace n220 { void f() { using MX::N; struct N {}; } } // expected-error {{declaration conflicts with target of using declaration already in scope}}
 namespace n221 { void f() { using MX::N; enum N {}; } } // expected-error {{declaration conflicts with target of using declaration already in scope}}
-namespace n222 { void f() { using MX::N; enum { N }; } }
 namespace n223 { void f() { using MX::N; typedef int N; } } // expected-error {{redefinition of 'N' as different kind of symbol}}
 namespace n224 { void f() { using MX::N; using MC::N; } }
 namespace n225 { void f() { struct N *n; using MX::N; } }
@@ -341,3 +336,33 @@ template <class T> struct Template {
 Template<int> instance;
 int beside_template(long);
 } // namespace hidden
+
+// clang only refuses the uses of such an enumerator, as ambiguous.
+#ifdef __lamvil__
+namespace enumerators {
+namespace Other { enum E { e, in_enum }; struct S {}; int variable, function(); using Alias = int; template <class T> struct Template; }
+using Other::e;
+enum { e }; // expected-error {{declaration conflicts with target of using declaration already in scope}}
+using Other::variable, Other::function, Other::Alias, Other::Template;
+enum { variable }; // expected-error {{declaration conflicts with target of using declaration already in scope}}
+enum { function }; // expected-error {{declaration conflicts with target of using declaration already in scope}}
+enum { Alias }; // expected-error {{declaration conflicts with target of using declaration already in scope}}
+enum { Template }; // expected-error {{declaration conflicts with target of using declaration already in scope}}
+using enum Other::E;
+enum { in_enum }; // expected-error {{declaration conflicts with target of using declaration already in scope}}
+using Other::S;
+enum { S };
+struct Base { enum { member }; };
+struct Derived : Base {
+  using Base::member;
+  enum { member }; // expected-error {{declaration conflicts with target of using declaration already in scope}}
+};
+int inner() {
+  using Other::e;
+  {
+    enum { e = 2 };
+    return e;
+  }
+}
+} // namespace enumerators
+#endif

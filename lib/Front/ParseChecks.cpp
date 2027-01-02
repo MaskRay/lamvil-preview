@@ -94,7 +94,7 @@ void Parser::checkRedeclared(Symbol &s, const Token *at) {
       // As clang does, a member hides what the class names, unless that is several functions.
       const bool is_set = declaresFunction(*targetOf(&o)) &&
                           (targetOf(&o)->kind == SymbolKind::Template || (o.target() && o.target()->prev));
-      if (s.kind == SymbolKind::Enumerator || (is_member && (s.through() || (s.kind == SymbolKind::Field && !is_set))))
+      if (is_member && (s.through() || (s.kind == SymbolKind::Field && !is_set)))
         return true;
       complain(at, is_member && s.kind == SymbolKind::Field ? "duplicate member " + quoted(s.name)
                    : s.kind == SymbolKind::Typedef || (is_member && s.kind == SymbolKind::Variable && is_set)
