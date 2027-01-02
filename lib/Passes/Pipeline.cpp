@@ -16,6 +16,7 @@ std::vector<std::string> getDefaultPasses(unsigned level) {
       "indvar-widen",  "simplifycfg",    "dead-stores", "loop-deletion", "strength-reduction"};
   // Loops have no checks of sizes then that are not known.
   passes.insert(std::ranges::find(passes, "simplifycfg"), "object-sizes");
+  passes.insert(passes.end() - 1, "switch-to-lookup");
   // Only the code generator of -O2 has vectors.
   if (level >= 2) {
     passes.insert(passes.end() - 1, {"lower-vectors", "loop-vectorize"});
@@ -88,6 +89,11 @@ constexpr NamedPass all_passes[] = {
      }},
     {"indvar-widen", widenInductions},
     {"loop-deletion", run<LoopDeletion>},
+    {"switch-to-lookup",
+     [](PassContext &c, Func &f) {
+       if (SwitchToLookup(c).run(f))
+         SimplifyCFG(c).run(f);
+     }},
     {"lower-vectors",
      [](PassContext &c, Func &f) {
        if (c.m.has_vector_operators)
@@ -259,7 +265,9 @@ PipelineResult Pipeline::run() {
   const std::span<const std::string> passes = options.passes;
   const size_t num_early =
       std::find_if(passes.begin(), passes.end(),
-                   [](const std::string &pass) { return pass == "lower-vectors" || pass == "strength-reduction"; }) -
+                   [](const std::string &pass) {
+                     return pass == "switch-to-lookup" || pass == "lower-vectors" || pass == "strength-reduction";
+                   }) -
       passes.begin();
   // At -O0 only functions with always_inline are inlined.
   const bool only_inlines = passes.size() == 1 && graph;
@@ -284,7 +292,7 @@ PipelineResult Pipeline::run() {
       const OwnedVec<uint32_t> dead = findDeadGlobals(m, funcs, result.is_dead);
       graph->removeUnreadStores(funcs, result.is_dead);
       for (const uint32_t symbol : dead)
-        m.symbols[symbol].is_dead = true;
+        m.editSymbol(symbol).is_dead = true;
     }
     result.inlined.assign(context.inlined.begin(), context.inlined.end());
     for (auto [caller, callee] : result.inlined)

@@ -84,6 +84,8 @@ private:
   llvm::DenseSet<const llvm::Function *> imported;
   std::vector<llvm::Value *> symbols;
   llvm::DenseMap<llvm::Value *, uint32_t> symbol_ids;
+  // By symbol, the constant arrays that passes made.
+  llvm::DenseMap<uint32_t, llvm::GlobalVariable *> created_variables;
   llvm::DenseMap<const llvm::Comdat *, uint32_t> comdat_ids;
   llvm::DenseMap<const llvm::DIFile *, uint32_t> file_ids;
   std::vector<llvm::MDNode *> nodes{nullptr};

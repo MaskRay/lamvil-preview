@@ -98,8 +98,10 @@ template <class V> static void visit(V &v, ModuleInfo &m, std::vector<Func> &fun
   v(m.tbaa_types), v(m.tbaa_fields), v(m.tbaa_tags), v(m.errno_tag);
   v(m.definitions), v(m.comdats), v(m.structors), v(m.required_symbols), v(m.source_name), v(m.ident);
   v(m.unit), v(m.files), v(m.locations), v(m.subprograms), v(m.debug_entries);
-  for (SymbolInfo &s : m.symbols)
+  for (uint32_t i = 0; i != m.symbols.size(); ++i) {
+    SymbolInfo &s = m.editSymbol(i);
     v(s.name), v.data(s.data, s.size);
+  }
   auto visit_reason = [&](const char *&reason) {
     if (!reason)
       return;

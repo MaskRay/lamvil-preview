@@ -149,6 +149,7 @@ add_library(lamvil-passes STATIC
   Passes/SplitCopies.cpp
   Passes/SROA.cpp
   Passes/SSARepair.cpp
+  Passes/SwitchToLookup.cpp
   Passes/TailRecursion.cpp
   Passes/VectorCosts.cpp
   Passes/VectorPairs.cpp)

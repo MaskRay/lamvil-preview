@@ -270,7 +270,7 @@ void MachObjectWriter::addConstants() {
     d.align = s.align, d.size = s.size, d.data = s.data;
     d.first_reloc = s.first_reloc, d.num_relocs = s.num_relocs;
     addVariable(d);
-    m.symbols[i].linkage = Linkage::Private;
+    m.editSymbol(i).linkage = Linkage::Private;
   }
 }
 

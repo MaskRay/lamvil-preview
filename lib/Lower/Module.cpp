@@ -77,8 +77,8 @@ uint32_t Lowering::librarySymbol(std::string_view name) {
     const uint32_t symbol = it->second = addSymbol(nullptr, GlobalKind::Declaration);
     globals[symbol].name = it->first;
     globals[symbol].binding = Binding::Global;
-    m.symbols[symbol].is_object = m.symbols[symbol].is_non_null = true;
-    m.symbols[symbol].is_dso_local = !options.pic_level;
+    m.editSymbol(symbol).is_object = m.editSymbol(symbol).is_non_null = true;
+    m.editSymbol(symbol).is_dso_local = !options.pic_level;
   }
   return it->second;
 }
@@ -92,7 +92,7 @@ static void addPrivate(ModuleInfo &m, Global &g, uint32_t symbol, const uint8_t 
   g.align = std::countr_zero(align);
   g.size = size;
   g.bytes = bytes;
-  SymbolInfo &s = m.symbols[symbol];
+  SymbolInfo &s = m.editSymbol(symbol);
   s.is_object = s.is_non_null = s.is_constant = s.is_dso_local = true;
   s.align = g.align;
   s.size = size;
@@ -129,7 +129,7 @@ uint32_t Lowering::stringSymbol(const StringLiteral &s, uint32_t align) {
   addPrivate(m, globals[symbol], symbol, bytes, size, align, is_zero);
   globals[symbol].name = arena.save(".L.str." + std::to_string(symbol));
   defined_symbols.push(symbol);
-  m.symbols[symbol].data = bytes;
+  m.editSymbol(symbol).data = bytes;
   // The linker merges strings that end with their only 0.
   if (!is_zero && size) {
     uint32_t first_zero = 0;
@@ -151,7 +151,7 @@ uint32_t Lowering::opaqueConstant(Int bits) {
   });
   if (symbol == new_symbol) {
     addSymbol(nullptr, GlobalKind::None);
-    SymbolInfo &s = m.symbols[symbol];
+    SymbolInfo &s = m.editSymbol(symbol);
     s.is_constant = s.is_dso_local = true;
     s.align = 4, s.size = 16;
     s.data = arena.copy(std::span<const uint8_t>(reinterpret_cast<const uint8_t *>(&bits), 16)).data();
@@ -164,7 +164,7 @@ uint32_t Lowering::typeInfoList(std::span<const QualType> types) {
   for (uint32_t i = 0; i != types.size(); ++i)
     relocs.push_back({8 * i, typeInfoSymbol(types[i]), 0});
   const uint32_t symbol = addSymbol(nullptr, GlobalKind::None);
-  m.symbols[symbol].first_reloc = addRelocs(relocs), m.symbols[symbol].num_relocs = relocs.size();
+  m.editSymbol(symbol).first_reloc = addRelocs(relocs), m.editSymbol(symbol).num_relocs = relocs.size();
   return symbol;
 }
 
@@ -561,7 +561,7 @@ void Lowering::defineBody(const Function &f, const Body &body, Variant variant, 
       f.is_available_externally ||
       ((info.is_local || linkage == DataLinkage::LinkOnce) && !f.attrs.used && !f.attrs.is_constructor &&
        !f.attrs.is_destructor && !(f.instance && f.instance->is_explicit_instantiation));
-  m.symbols[symbol].is_discardable = info.is_discardable;
+  m.editSymbol(symbol).is_discardable = info.is_discardable;
   if (f.attrs.is_constructor)
     m.structors.push({symbol, f.attrs.rare->constructor_priority, ~0u, false});
   // What an initializer uses was found after it, but runs before.
@@ -585,7 +585,7 @@ void Lowering::defineBody(const Function &f, const Body &body, Variant variant, 
     defineCoroutine(f, body, symbol, frame);
   funcs.emplace_back().setArena(arena);
   lowerFunction(*this, f, body, variant, info, funcs.back(), body.coroutine ? &frame : nullptr);
-  funcs.back().index = m.symbols[symbol].function = m.functions.push(info);
+  funcs.back().index = m.editSymbol(symbol).function = m.functions.push(info);
   if (debug)
     debug->finishFunction();
   while (!pending_statics.empty()) {
@@ -685,7 +685,7 @@ uint8_t Lowering::operandOfParameter(const Function &f, unsigned n) {
 
 void Lowering::describe(uint32_t symbol, const Entity &e) {
   Global &g = globals[symbol];
-  SymbolInfo &s = m.symbols[symbol];
+  SymbolInfo &s = m.editSymbol(symbol);
   const Variable *v = asVariable(&e);
   const bool is_definition = g.kind != GlobalKind::Declaration;
   if (g.name.empty())
@@ -798,7 +798,7 @@ void Lowering::finish(const TranslationUnit &unit) {
         g.visibility = visibilityOf(*v, v->is_defined);
   for (uint32_t s = 0; s != globals.size(); ++s) {
     const Global &g = globals[s];
-    SymbolInfo &info = m.symbols[s];
+    SymbolInfo &info = m.editSymbol(s);
     if (g.kind == GlobalKind::None)
       continue;
     const bool is_weak = g.binding == Binding::Weak;
@@ -822,7 +822,7 @@ void Lowering::finish(const TranslationUnit &unit) {
 void Lowering::addDefinition(uint32_t symbol) {
   const Global &g = globals[symbol];
   const Entity *e = entities[symbol];
-  SymbolInfo &s = m.symbols[symbol];
+  SymbolInfo &s = m.editSymbol(symbol);
   Definition d{Definition::Variable, symbol};
   if (g.comdat)
     d.comdat = g.comdat - 1;
@@ -905,7 +905,7 @@ void Lowering::findUses() {
       m.functions[m.symbols[symbol].function].is_discardable = false;
   };
   for (const DataReloc &r : m.data_relocs)
-    keep(r.symbol), m.symbols[r.symbol].is_uncaptured = false;
+    keep(r.symbol), m.editSymbol(r.symbol).is_uncaptured = false;
   for (Func &f : funcs) {
     for (uint32_t id = f.num_args; id != f.numOps(); ++id) {
       const OpId op = OpId(id);
@@ -924,7 +924,7 @@ void Lowering::findUses() {
           keep(v.extra);
         else if (const uint32_t function = m.symbols[v.extra].function; function != ~0u && i + 1 != operands.size())
           f.addImportedArgument(function);
-        if (SymbolInfo &symbol = m.symbols[v.extra]; symbol.is_uncaptured) {
+        if (SymbolInfo &symbol = m.editSymbol(v.extra); symbol.is_uncaptured) {
           const AddressUse use = useOfAddress(f, m, {op, i});
           symbol.is_uncaptured = use != AddressUse::Captured;
           is_written[v.extra] |= use == AddressUse::Written;
@@ -936,7 +936,7 @@ void Lowering::findUses() {
     return;
   // Other means than the functions of the file can change what is in a section of its own, as in Linux.
   for (Definition &d : m.definitions) {
-    SymbolInfo &s = m.symbols[d.symbol];
+    SymbolInfo &s = m.editSymbol(d.symbol);
     if (!s.is_uncaptured || is_written[d.symbol] || !d.section.empty() || s.tls != TLSModel::None)
       continue;
     const Global &g = globals[d.symbol];

@@ -117,7 +117,7 @@ uint32_t Lowering::namedSymbol(const std::string &name) {
   Global &g = globals[symbol];
   g.name = arena.save(name);
   g.binding = Binding::Global;
-  SymbolInfo &s = m.symbols[symbol];
+  SymbolInfo &s = m.editSymbol(symbol);
   s.is_object = s.is_non_null = true;
   s.is_dso_local = !options.pic_level;
   return symbol;
@@ -126,13 +126,13 @@ uint32_t Lowering::namedSymbol(const std::string &name) {
 uint32_t Lowering::handleSymbol() {
   const uint32_t symbol = namedSymbol("__dso_handle");
   globals[symbol].visibility = Visibility::Hidden;
-  m.symbols[symbol].is_dso_local = true;
+  m.editSymbol(symbol).is_dso_local = true;
   return symbol;
 }
 
 uint32_t Lowering::cpuModelSymbol(std::string_view name) {
   const uint32_t symbol = librarySymbol(name);
-  m.symbols[symbol].is_dso_local = true;
+  m.editSymbol(symbol).is_dso_local = true;
   return symbol;
 }
 
@@ -154,7 +154,7 @@ void Lowering::setLinkage(uint32_t symbol, DataLinkage linkage) {
     g.visibility = options.visibility;
   if (linkage == DataLinkage::LinkOnce)
     g.comdat = comdatOf(symbol);
-  m.symbols[symbol].is_dso_local =
+  m.editSymbol(symbol).is_dso_local =
       linkage == DataLinkage::Internal || !options.pic_level || (options.is_pie && !isCoalesced(linkage));
 }
 
@@ -171,7 +171,7 @@ void Lowering::defineBytes(uint32_t symbol, const uint8_t *bytes, uint64_t size,
   g.size = size;
   g.bytes = bytes;
   setLinkage(symbol, linkage);
-  SymbolInfo &s = m.symbols[symbol];
+  SymbolInfo &s = m.editSymbol(symbol);
   s.is_constant = true;
   s.align = g.align;
   s.size = size;
@@ -249,7 +249,7 @@ void Lowering::defineHelper(uint32_t symbol, const Function &f,
   info.subprogram = subprogramOf(f, symbol, empty_body);
   funcs.emplace_back().setArena(arena);
   lower(info, funcs.back());
-  funcs.back().index = m.symbols[symbol].function = m.functions.push(info);
+  funcs.back().index = m.editSymbol(symbol).function = m.functions.push(info);
 }
 
 // f.resume and f.destroy
@@ -375,7 +375,7 @@ void Lowering::defineThreadWrappers() {
       initializer = namedSymbol(mangleVariable("TH", *v));
       if (!is_known) {
         globals[initializer].binding = Binding::Weak;
-        m.symbols[initializer].is_non_null = m.symbols[initializer].is_dso_local = false;
+        m.editSymbol(initializer).is_non_null = m.editSymbol(initializer).is_dso_local = false;
       }
     }
     defineHelper(threadWrapperSymbol(*v), *v->thread_wrapper(), [&](FunctionInfo &info, Func &out) {
@@ -391,7 +391,7 @@ uint32_t Lowering::guardSymbol(const Variable &v) {
   const DataLinkage linkage = linkageOf(v);
   defineBytes(symbol, nullptr, 8, 8, linkage);
   Global &g = globals[symbol];
-  SymbolInfo &s = m.symbols[symbol];
+  SymbolInfo &s = m.editSymbol(symbol);
   g.is_constant = s.is_constant = false;
   g.is_zero = true;
   if (linkage != DataLinkage::Internal)

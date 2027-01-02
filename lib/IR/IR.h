@@ -9,6 +9,9 @@
 #include <bit>
 #include <functional>
 #include <iterator>
+#include <memory>
+#include <mutex>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -317,6 +320,8 @@ struct SymbolInfo {
   // Their contents if they are constant and numbers, or null. ConstOpaque: the
   // value in memory, or null if it is not known.
   const uint8_t *data = nullptr;
+  // A pass made this variable. It has no name.
+  bool created = false;
   // Index in ModuleInfo::functions, or ~0.
   uint32_t function = ~0u;
   // ConstOpaque: slice of ModuleInfo::data_relocs, by offset.
@@ -496,7 +501,8 @@ public:
   OwnedVec<Field> fields;
   // Those that passes created are the last.
   SharedArray<CallInfo> calls;
-  OwnedVec<SymbolInfo> symbols;
+  // Those that passes created are the last.
+  SharedArray<SymbolInfo> symbols;
   OwnedVec<DataReloc> data_relocs;
   OwnedVec<FunctionInfo> functions;
   OwnedVec<ABIInfo> abis;
@@ -586,12 +592,22 @@ public:
 
   ModuleInfo() { abis.push({}); }
   TypeId getIntType(uint32_t bits);
+  // The type of addresses, which each module has.
+  TypeId getPtrType() const;
   TypeId getVectorType(TypeId element, uint32_t count);
   // The type of `size` bytes of memory.
   TypeId getBytesType(uint64_t size);
   uint32_t getMemIntrinsic(Intrinsic kind, unsigned dst_align, unsigned src_align);
   // For a call of an intrinsic that a pass makes.
   uint32_t getCreatedCall(CallInfo info);
+  // For the front end, which has one thread. The reference is valid until the next symbol is added.
+  SymbolInfo &editSymbol(uint32_t i) { return const_cast<SymbolInfo &>(symbols[i]); }
+  // Returns the symbol of a private constant variable with the contents `data` and type getBytesType(data.size()).
+  uint32_t getConstantData(std::span<const uint8_t> data, unsigned log_align);
+
+private:
+  std::mutex constant_data_mutex;
+  std::vector<std::unique_ptr<uint8_t[]>> constant_data;
 };
 
 // Fields that passes only copy. meta: metadata other than the TBAA tag.

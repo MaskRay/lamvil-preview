@@ -305,6 +305,17 @@ uint32_t Bridge::symbolId(Value *v) {
 }
 
 GlobalValue *Bridge::symbolValue(uint32_t id) {
+  if (const SymbolInfo &s = info.symbols[id]; s.created) {
+    GlobalVariable *&gv = created_variables[id];
+    if (!gv) {
+      auto *c = ConstantDataArray::getRaw(StringRef(reinterpret_cast<const char *>(s.data), s.size), s.size,
+                                          Type::getInt8Ty(m.getContext()));
+      gv = new GlobalVariable(m, c->getType(), /*isConstant=*/true, GlobalValue::PrivateLinkage, c);
+      gv->setUnnamedAddr(GlobalValue::UnnamedAddr::Global);
+      gv->setAlignment(Align(uint64_t(1) << s.align));
+    }
+    return gv;
+  }
   if (id >= symbols.size()) {
     StringRef name = info.symbols[id].name;
     if (GlobalValue *gv = m.getNamedValue(name))
@@ -703,7 +714,7 @@ void Bridge::declare(ArrayRef<Function *> functions) {
                      !hasVectorRegisters(f->getParent()->getTargetTriple().str(),
                                          f->getFnAttribute("target-features").getValueAsString());
     uint32_t symbol = symbolId(f);
-    info.symbols[symbol].function = info.functions.push(i);
+    info.editSymbol(symbol).function = info.functions.push(i);
   }
 }
 
@@ -1461,7 +1472,7 @@ Value *Exporter::constant(OpId op) {
   case Opcode::ConstPoison:
     return PoisonValue::get(t);
   case Opcode::ConstSymbol: {
-    auto *c = cast<Constant>(b.symbols[def.extra]);
+    auto *c = b.info.symbols[def.extra].created ? b.symbolValue(def.extra) : cast<Constant>(b.symbols[def.extra]);
     if (!in.symbolOffset(op))
       return c;
     Type *index_ty = b.dl.getIndexType(t);

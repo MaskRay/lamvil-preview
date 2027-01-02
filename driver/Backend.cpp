@@ -41,8 +41,8 @@ static void findOnlyCalled(ModuleInfo &m, const std::vector<Func> &functions, co
   // The text can use any function.
   if (!m.assembler.empty())
     return;
-  for (const SymbolInfo &s : m.symbols)
-    if (s.function != ~0u)
+  for (uint32_t i = 0; i != m.symbols.size(); ++i)
+    if (const SymbolInfo &s = m.symbols[i]; s.function != ~0u)
       m.functions[s.function].is_only_called = s.linkage == Linkage::Internal;
   auto use = [&](uint32_t symbol) {
     if (const uint32_t function = m.symbols[symbol].function; function != ~0u)
