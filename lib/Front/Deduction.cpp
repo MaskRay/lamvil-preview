@@ -561,8 +561,12 @@ bool Deducer::match(QualType p, QualType a, bool is_exact) {
                are_defaults();
       return other.params.size() == given.size() && u->templates.hasDefault(other, own.size());
     };
-    if (!own.empty() && !own.back().is_expansion && given.size() > own.size() && may_drop())
-      given = given.first(own.size()), has_dropped_args = true;
+    if (!own.empty() && !own.back().is_expansion && given.size() > own.size() && may_drop()) {
+      // An expansion that nothing corresponds to is ignored.
+      if (!given[own.size()].is_expansion)
+        has_dropped_args = has_dropped_defaults = true;
+      given = given.first(own.size());
+    }
     return matchList(own, given, &tmpl);
   }
   default:
@@ -1177,6 +1181,31 @@ static bool canGiveArguments(Unit &u, Tmpl &partial, std::span<const TemplateArg
   return may_differ.size() != trees.size() || p.size() == a.size();
 }
 
+// For the ordering: whether the template template parameters of `t` take those of `other` that `d` has deduced for
+// them. template <class...> class C takes template <class> class D, but not the other way round. The same for template
+// <class> class C and template <class, class...> class D, as the pack of D has no counterpart in C.
+static bool fitsTemplateParams(Unit &u, const Cx &cx, const Deducer &d, Tmpl &t, Tmpl &other) {
+  // template <class> class C takes template <class, class> class D here if default arguments may be left out (CWG2398).
+  if (d.has_dropped_defaults)
+    return true;
+  for (unsigned i = 0; i != t.params.size(); ++i) {
+    const TemplateArg &given = d.slots[i].arg;
+    if (t.params[i].kind != TemplateParam::Template || t.params[i].is_pack || given.kind != TemplateArg::Template ||
+        !given.value || as<Template>(given.decl)->index >= other.params.size())
+      continue;
+    Tmpl &like = u.templates.templateLike(other.params[as<Template>(given.decl)->index], other);
+    const TemplateArg arg = TemplateArg::ofTemplate(&like);
+    Errors own(u);
+    Cx own_cx = cx;
+    own_cx.errors = &own;
+    if (t.params[i].params.size() > like.params.size() ||
+        Templates::usesPackForOne(t.params.subspan(i, 1), {&arg, 1}) ||
+        !u.templates.checkTemplateArgument(own_cx, t, t.params[i], like, t.loc))
+      return false;
+  }
+  return true;
+}
+
 // Whether `b` fits everything that `a` does.
 bool Deductions::isMoreSpecializedPattern(Tmpl &a, Tmpl &b) {
   Errors quiet(u);
@@ -1199,6 +1228,7 @@ bool Deductions::isMoreSpecializedPattern(Tmpl &a, Tmpl &b) {
     const std::span<const TemplateArg> given = is_shorter ? args.first(own.size()) : args;
     Fit result{.is_deduced = d.matchList(own, given)};
     result.has_dropped_args = d.has_dropped_args;
+    result.is_deduced = result.is_deduced && fitsTemplateParams(u, cx, d, partial, &partial == &a ? b : a);
     // Arguments that nothing is deduced from can still differ: <T, I, I + 2> does not fit <T, 1, I>.
     bool is_complete = result.is_deduced && !partial.is_simple;
     for (size_t i = 0; i != d.params.size(); ++i)
@@ -1533,24 +1563,8 @@ bool Deductions::isMoreSpecialized(Tmpl &a, Tmpl &b, bool is_reversed, size_t nu
       if (!t.params[i].is_pack && d.slots[i].arg.kind == TemplateArg::None &&
           std::ranges::any_of(p, [&](QualType q) { return mentions(q, i); }))
         return false;
-    // template <class...> class C takes template <class> class D, but not the other way round. The same for
-    // template <class> class C and template <class, class...> class D, as the pack of D has no counterpart in C.
-    const Tmpl &other = &t == &a ? b : a;
-    for (unsigned i = 0; i != t.params.size(); ++i) {
-      const TemplateArg &given = d.slots[i].arg;
-      if (t.params[i].kind != TemplateParam::Template || t.params[i].is_pack || given.kind != TemplateArg::Template ||
-          !given.value || as<Template>(given.decl)->index >= other.params.size())
-        continue;
-      Tmpl &like = u.templates.templateLike(other.params[as<Template>(given.decl)->index], other);
-      const TemplateArg arg = TemplateArg::ofTemplate(&like);
-      Errors own(u);
-      Cx own_cx = cx;
-      own_cx.errors = &own;
-      if (t.params[i].params.size() > like.params.size() ||
-          Templates::usesPackForOne(t.params.subspan(i, 1), {&arg, 1}) ||
-          !u.templates.checkTemplateArgument(own_cx, t, t.params[i], like, t.loc))
-        return false;
-    }
+    if (!fitsTemplateParams(u, cx, d, t, &t == &a ? b : a))
+      return false;
     if (std::ranges::none_of(p, is_partly_deduced))
       return true;
     // [temp.deduct.partial]: what was deduced has to give the types, as in clang.

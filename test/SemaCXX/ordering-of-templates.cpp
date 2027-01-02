@@ -568,3 +568,29 @@ struct S {
 template <class T> const T S::g(T x) { return x; }
 template <class T> T S::g(T x) { return x; }
 } // namespace const_results
+
+namespace packs_of_template_parameters {
+template <class> struct One {};
+template <class, class = void> struct Default {};
+// Boost.Intrusive has both.
+template <class P, class U> struct Rebind;
+template <template <class, class...> class P, class A, class... Rest, class U> struct Rebind<P<A, Rest...>, U> {
+  static constexpr int v = 1;
+};
+template <template <class> class P, class A, class U> struct Rebind<P<A>, U> { static constexpr int v = 2; };
+static_assert(Rebind<One<int>, long>::v == 1);
+template <class P, class U> struct AnyPack;
+template <template <class> class P, class A, class U> struct AnyPack<P<A>, U> { static constexpr int v = 1; };
+template <template <class...> class P, class A, class... Rest, class U> struct AnyPack<P<A, Rest...>, U> {
+  static constexpr int v = 2;
+};
+static_assert(AnyPack<One<int>, long>::v == 1);
+template <class> struct Value;
+template <template <int> class C, int N> struct Value<C<N>> { static constexpr int v = 1; };
+template <template <int...> class C, int N> struct Value<C<N>> { static constexpr int v = 2; };
+template <int> struct Int {};
+static_assert(Value<Int<3>>::v == 1);
+template <template <class> class P, class A> constexpr int f(P<A>) { return 1; }
+template <template <class, class> class P, class A, class B> constexpr int f(P<A, B>) { return 2; }
+static_assert(f(Default<int>()) == 2);
+} // namespace packs_of_template_parameters

@@ -35,6 +35,8 @@ public:
   // t<T> took X<A, B>, where B has a default argument, or a value the address of an object: whether it is that one is
   // still to be checked.
   bool has_dropped_args = false;
+  // The same, but only for default arguments that P<T> leaves out.
+  bool has_dropped_defaults = false;
 
   Deducer(Unit &u, const Cx &cx, TemplateParams params) : params(params), slots(params.size()), u(&u), cx(&cx) {}
 
