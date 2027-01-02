@@ -52,6 +52,23 @@ Single &Single::I::ref() { return single; }
 template <class T> X<T> *X<T>::I::get() { return &instance; }
 template <class T> X<T> &X<T>::I::ref() { return instance; }
 
+namespace two_paths {
+struct Base : virtual A, virtual B { virtual Base *clone() { return this; } };
+struct Left : virtual B, Base { Left *clone() override { return this; } };
+struct Right : Base, virtual B { Right *clone() override { return this; } };
+struct Both : virtual Left, virtual Right { Both *clone() override { return this; } };
+template <class T> bool clones(T *object) {
+  T *volatile p = object;
+  return p->clone() == object;
+}
+static bool check() {
+  Both both;
+  Left *left = &both;
+  Right *right = &both;
+  return clones(&both) && clones(left) && clones(right) && clones<Base>(left) && clones<Base>(right);
+}
+} // namespace two_paths
+
 static bool check(D &d, B *b, int n, int last) {
   D *volatile p = &d;
   return p->get() == b && &p->ref() == b && p->get()->b() == n && p->ref().n == n && p->last() == last;
@@ -74,5 +91,10 @@ int main() {
     return 3;
   if (!check(single.inner, &single, 7, 1) || !check(instance.inner, &instance, 7, 1) || !local.check())
     return 4;
+  const bool converts = two_paths::check();
+#ifdef __lamvil__ // clang converts the result for Right to Left.
+  if (!converts)
+    return 5;
+#endif
   return 0;
 }
