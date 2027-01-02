@@ -2367,8 +2367,11 @@ QualType Initialization::decltypeOf(const Cx &cx, NodeId e) {
         return {};
       if (f->is_deleted)
         return cx.fail(n.loc, "attempt to use a deleted function"), QualType();
-      if (!(n.extra & AddressTaken))
+      if (!(n.extra & AddressTaken)) {
+        if (f->parent && (!f->is_static_member || f->hasExplicitObject()))
+          return cx.fail(n.loc, "reference to non-static member function must be called"), QualType();
         return u.decls.isNoexcept(*f), f->type;
+      }
       const NodeId value = u.operators.resolveName(cx, e);
       return value == Bad ? QualType() : cx.typeOf(value);
     }

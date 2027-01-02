@@ -217,3 +217,12 @@ auto f = (int (*)[2])&unbounded;
 template <class T, class U> concept Casts = requires(U u) { const_cast<T>(u); };
 static_assert(Casts<int (*)[2], const int (*)[2]> && !Casts<int (*)[2], const int (*)[]>);
 } // namespace const_casts
+// Only a call and &A::f can name a non-static member function, also in decltype.
+struct NamedFunctions { void f(); static void g(); };
+decltype(NamedFunctions::f) *named_f; // expected-error {{non-static member function}}
+decltype(NamedFunctions().f) *accessed_f; // expected-error {{non-static member function}}
+decltype(NamedFunctions::g) *named_g = NamedFunctions::g;
+decltype(&NamedFunctions::f) pointer_to_f = &NamedFunctions::f;
+template <class T> long namesFunction(decltype(T::f) *);
+template <class T> char namesFunction(...);
+static_assert(sizeof(namesFunction<NamedFunctions>(nullptr)) == 1);
