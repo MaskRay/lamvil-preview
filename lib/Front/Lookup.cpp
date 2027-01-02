@@ -671,16 +671,19 @@ bool Lookup::isBound(const Cx &cx, const NameTree &n) {
   return !s->scope || s->scope->kind != Scope::Class || s->is_local || envOf(cx.env, *s);
 }
 
-// A name in an instance completes it, which matters if that defines friends, and to debuggers.
-void Lookup::defineFriends(Class &c) {
+// A name in an instance completes it. That defines friends, checks each static_assert, and computes the types of the
+// members in their order: one can depend on which are declared in front of it.
+void Lookup::completeNamed(Class &c) {
   if (c.is_complete || c.completed != State::Unknown || !c.tree || !u.templates.chooseDefinition(c))
     return;
   const ClassTree *const t = c.tree->definition;
-  if (t && (t->defines_friends || (u.unit.written && Classes::isInTemplate(c))))
+  // The traits of a standard library are many, and right without it.
+  const bool is_trusted = !u.unit.written && u.diags.sources.isSystem(c.loc);
+  if (t && (t->defines_friends || (!is_trusted && Classes::isInTemplate(c))))
     u.decls.complete(c);
   else if (t && !t->bases.empty() && u.decls.completeBases(c))
     for (const BaseClass &b : c.bases)
-      defineFriends(as<Class>(*b.record));
+      completeNamed(as<Class>(*b.record));
 }
 
 // Whether the code is in a class that is made from the template or from a specialization of it.
@@ -711,7 +714,7 @@ bool Lookup::scopeType(const Cx &cx, const NameTree &n, QualType &type) {
   auto complete = [&] {
     // Do not complete a class that the name is in: that can need the type of this name.
     if (type && type->isRecord() && !cx.is_encoded && !isInside(cx, *type->record))
-      defineFriends(as<Class>(*type->record));
+      completeNamed(as<Class>(*type->record));
     return bool(type);
   };
   if (n.scope_type())

@@ -2369,7 +2369,7 @@ bool Declarations::complete(Class &c) {
         complete(as<EnumDecl>(*d));
       break;
     case DeclKind::Typedef:
-      if (!is_in_template || as<TypedefTree>(m)->unnamed)
+      if (!c.is_open || as<TypedefTree>(m)->unnamed)
         typed(as<Alias>(*d));
       break;
     default:

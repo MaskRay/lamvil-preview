@@ -646,7 +646,7 @@ struct Lookup : Part {
   // element. `in`: the class that has the symbol, if it is none of the Env. Null after an error.
   Decl *entityOf(const Cx &cx, Symbol &s, Class *in = nullptr);
   Decl *memberAt(Class &c, Symbol &s);
-  void defineFriends(Class &c);
+  void completeNamed(Class &c);
   void completeWithoutMember(Class &c);
   // Appends the declarations that `out` does not have.
   static void addNew(Found &out, std::span<Decl *const> decls);

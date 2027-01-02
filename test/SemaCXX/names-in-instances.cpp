@@ -326,4 +326,11 @@ template <class T> struct SizeInEnum {
   enum { size = sizeof(SizeInEnum) }; // expected-error {{invalid application of 'sizeof' to an incomplete type}}
 };
 SizeInEnum<int> size_in_enum;
+// Naming an instance completes it, so the alias does not find what comes later, whatever is named first.
+template <class T> struct AliasInOrder {
+  using Alias = char[KnownField<AliasInOrder>::value];
+  static const int later = 1;
+  static char (&function())[KnownField<AliasInOrder>::value];
+};
+static_assert(sizeof(AliasInOrder<int>::function()) == 1 && sizeof(AliasInOrder<int>::Alias) == 1, "");
 } // namespace later_members
