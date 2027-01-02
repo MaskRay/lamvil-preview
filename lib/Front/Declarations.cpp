@@ -2351,7 +2351,8 @@ bool Declarations::complete(Class &c) {
         complete(as<Class>(*d));
       break;
     case DeclKind::Enum:
-      if (!is_in_template && as<EnumTree>(m)->is_definition)
+      // [temp.inst]/3: that of a scoped enumeration is only instantiated when something needs it.
+      if ((!is_in_template || (!c.is_open && !as<EnumTree>(m)->is_scoped)) && as<EnumTree>(m)->is_definition)
         complete(as<EnumDecl>(*d));
       break;
     case DeclKind::Typedef:

@@ -305,4 +305,19 @@ template <class T> struct MemberClass {
   char array[Known<MemberClass>::value];
 };
 static_assert(sizeof(MemberClass<int>::Inner) == 1, "");
+// The class instantiates its unscoped enumerations, so the later function is not the first that needs KnownField.
+template <class T, class = void> struct KnownField { static constexpr int value = 1; };
+template <class T> struct KnownField<T, decltype(void(T::later))> { static constexpr int value = 2; };
+template <class T> struct EnumInOrder {
+  enum { before = KnownField<EnumInOrder>::value };
+  static const int later = 1;
+  static char (&function())[KnownField<EnumInOrder>::value];
+};
+EnumInOrder<int> enum_in_order;
+static_assert(EnumInOrder<int>::before == 1 && sizeof(EnumInOrder<int>::function()) == 1, "");
+template <class T> struct SizeInEnum {
+  int i;
+  enum { size = sizeof(SizeInEnum) }; // expected-error {{invalid application of 'sizeof' to an incomplete type}}
+};
+SizeInEnum<int> size_in_enum;
 } // namespace later_members
