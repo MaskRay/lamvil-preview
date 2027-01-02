@@ -1113,7 +1113,7 @@ DepthMask Parser::maskOfThis(const Symbol *named) const {
     if (owner.is_lambda || (function && function->owner == &owner && function->type && function->type->function->quals))
       mask = UsesFrame;
     if (!owner.is_lambda)
-      return (c->real() ? c->real() : c) == s->scope ? mask : mask | listsBelow(owner.depth);
+      return (c->real() ? c->real() : c) == s->scope || owner.bases.empty() ? mask : mask | listsBelow(owner.depth);
   }
   return mask;
 }

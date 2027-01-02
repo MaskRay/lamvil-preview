@@ -27,3 +27,22 @@ template <class T> using Checked = Same<typename T::type>;
 template <class T> char passes(decltype(Checked<T>::type(), 1));
 template <class T> int passes(...);
 static_assert(sizeof(passes<A>(1)) == 1 && sizeof(passes<int>(1)) == sizeof(int));
+
+// Pointers to members of other classes in a member function: the type is known without typename.
+struct Hook { int member; };
+template <class T, int T::*P> struct MemberHook { using iterator = T; };
+template <class T, unsigned long> struct Sized { using iterator = T; };
+template <class T> struct WithoutBase {
+  static int f() {
+    using Known = MemberHook<Hook, &Hook::member>;
+    return sizeof(Known::iterator) + sizeof(Sized<Hook, sizeof(Hook::member)>::iterator);
+  }
+};
+template <class T> struct WithBase : T {
+  int f() {
+    using Known = MemberHook<Hook, &Hook::member>;
+    Hook::member = 1;
+    return sizeof(Known::iterator) + *&(Hook::member);
+  }
+};
+int of_hooks = WithoutBase<int>::f() + WithBase<Hook>().f();

@@ -561,6 +561,11 @@ ExprTree *Parser::parseUnary() {
       return nullptr;
     if (a->mask & ~UsesFrame && (first->is(Tok::Minus) || first->is(Tok::Tilde)))
       checkNoPointer(*a, first);
+    // &A::member is a pointer to a member also where A::member could be this->A::member.
+    if (NameTree *const n = a->kind == ExprKind::Name ? a->name : nullptr; n && first->is(Tok::Amp) && n->scope() &&
+                                                                           !(n->scope()->mask & ~UsesFrame) &&
+                                                                           !n->has_args && maskOfThis(n->symbol))
+      n->mask = a->mask = n->scope()->mask | (n->in() ? 0 : maskOf(n->symbol));
     ExprTree *e = exprTree(ExprKind::Unary, first, first, a);
     e->op = first->kind;
     return e;
