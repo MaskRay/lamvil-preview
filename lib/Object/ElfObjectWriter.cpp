@@ -261,15 +261,20 @@ void ElfObjectWriter::addConstants() {
         is_used[x.symbol] = true;
   for (uint32_t i = 0; i != m.symbols.size(); ++i) {
     const SymbolInfo &s = m.symbols[i];
-    if (!is_used[i] || !s.name.empty() || !s.data)
+    if (!is_used[i] || !s.name.empty() || (!s.data && !s.num_addresses))
       continue;
     Definition d{};
     d.kind = Definition::Variable;
     d.symbol = i;
-    d.is_constant = d.is_mergeable = true;
+    d.is_constant = true;
+    d.is_mergeable = !s.num_addresses;
     d.align = s.align, d.size = s.size, d.data = s.data;
     d.first_reloc = s.first_reloc, d.num_relocs = s.num_relocs;
     addVariable(d);
+    // The distance from an entry is that from the table + 4 * j.
+    for (uint32_t j = 0; j != s.num_addresses; ++j)
+      if (const auto &a = m.relative_addresses[s.first_address + j]; a.symbol != ~0u)
+        section(elf.symbols[i].section).relocate(elf.symbols[i].value + 4 * j, a.symbol, a.offset + 4 * j, Reloc::PC32);
     elf.symbols[i].binding = STB_LOCAL;
     elf.symbols[i].is_private = true;
     elf.symbols[i].name = elf.addString(".Lconst" + std::to_string(i));

@@ -324,6 +324,11 @@ struct SymbolInfo {
   const uint8_t *data = nullptr;
   // A pass made this variable. It has no name.
   bool created = false;
+  // The linker knows the distance to variables that passes make: it is dso_local, and not thread-local, extern_weak, or
+  // a local symbol in a comdat.
+  bool is_near = false;
+  // If a pass made a table of addresses: its slice of ModuleInfo::relative_addresses. Then `data` is null.
+  uint32_t first_address = 0, num_addresses = 0;
   // Index in ModuleInfo::functions, or ~0.
   uint32_t function = ~0u;
   // ConstOpaque: slice of ModuleInfo::data_relocs, by offset.
@@ -499,6 +504,16 @@ public:
   bool has_vector_operators = false;
   // There are calls of Intrinsic::ObjectSize.
   bool has_object_sizes = false;
+  // An entry of a table of addresses, 32 bits: the address of `symbol` + `offset` - the address of the table. 0 is
+  // null, whose `symbol` is ~0.
+  struct RelativeAddress {
+    uint32_t symbol;
+    int32_t offset;
+    bool operator==(const RelativeAddress &) const = default;
+  };
+  SharedArray<RelativeAddress> relative_addresses;
+  // Addresses have 64 bits, and the symbols with is_near are less than 2 GiB apart.
+  bool has_relative_tables = false;
   SharedArray<TypeInfo, TypeId> types;
   OwnedVec<Field> fields;
   // Those that passes created are the last.
@@ -606,6 +621,8 @@ public:
   SymbolInfo &editSymbol(uint32_t i) { return const_cast<SymbolInfo &>(symbols[i]); }
   // Returns the symbol of a private constant variable with the contents `data` and type getBytesType(data.size()).
   uint32_t getConstantData(std::span<const uint8_t> data, unsigned log_align);
+  // Returns the symbol of a private constant table.
+  uint32_t getRelativeTable(std::span<const RelativeAddress> entries);
 
 private:
   std::mutex constant_data_mutex;

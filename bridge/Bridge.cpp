@@ -80,6 +80,9 @@ Bridge::Bridge(Module &m, const TargetMachine *tm) : m(m), dl(m.getDataLayout())
   typeId(Type::getVoidTy(m.getContext())); // void_type
   if (tm)
     unsupported_module = unsupportedModuleFlag(m);
+  const llvm::Triple &triple = m.getTargetTriple();
+  info.has_relative_tables = !m.getCodeModel() && (triple.empty() || triple.isX86_64() || triple.isAArch64(64)) &&
+                             !triple.isOSDarwin() && dl.getPointerSizeInBits() == 64;
   for (auto [flag, bit] : {std::pair("cf-protection-branch", 1), std::pair("cf-protection-return", 2)})
     if (m.getModuleFlag(flag))
       info.cf_protection |= bit;
@@ -288,6 +291,8 @@ uint32_t Bridge::symbolId(Value *v) {
     if (auto *go = dyn_cast<GlobalObject>(v)) {
       s.is_object = !isa<GlobalIFunc>(go);
       s.is_non_null = !go->hasExternalWeakLinkage() && !go->isAbsoluteSymbolRef() && !go->getAddressSpace();
+      s.is_near = s.is_object && s.is_non_null && !go->isThreadLocal() && !(go->hasLocalLinkage() && go->hasComdat()) &&
+                  (tm ? s.is_dso_local : go->isDSOLocal());
     }
     if (auto *gv = dyn_cast<GlobalVariable>(v)) {
       s.is_constant = gv->isConstant();
@@ -308,9 +313,29 @@ GlobalValue *Bridge::symbolValue(uint32_t id) {
   if (const SymbolInfo &s = info.symbols[id]; s.created) {
     GlobalVariable *&gv = created_variables[id];
     if (!gv) {
-      auto *c = ConstantDataArray::getRaw(StringRef(reinterpret_cast<const char *>(s.data), s.size), s.size,
-                                          Type::getInt8Ty(m.getContext()));
-      gv = new GlobalVariable(m, c->getType(), /*isConstant=*/true, GlobalValue::PrivateLinkage, c);
+      Type *int32 = Type::getInt32Ty(m.getContext()), *int64 = Type::getInt64Ty(m.getContext());
+      Constant *c = s.num_addresses
+                        ? nullptr
+                        : ConstantDataArray::getRaw(StringRef(reinterpret_cast<const char *>(s.data), s.size), s.size,
+                                                    Type::getInt8Ty(m.getContext()));
+      gv = new GlobalVariable(m, c ? c->getType() : ArrayType::get(int32, s.num_addresses), /*isConstant=*/true,
+                              GlobalValue::PrivateLinkage, c);
+      if (!c) {
+        SmallVector<Constant *> entries;
+        for (uint32_t i = 0; i != s.num_addresses; ++i) {
+          const auto &a = info.relative_addresses[s.first_address + i];
+          if (a.symbol == ~0u) {
+            entries.push_back(ConstantInt::get(int32, 0));
+            continue;
+          }
+          Constant *to = symbolValue(a.symbol);
+          if (a.offset)
+            to = ConstantExpr::getPtrAdd(to, ConstantInt::getSigned(int64, a.offset));
+          entries.push_back(ConstantExpr::getTrunc(
+              ConstantExpr::getSub(ConstantExpr::getPtrToInt(to, int64), ConstantExpr::getPtrToInt(gv, int64)), int32));
+        }
+        gv->setInitializer(ConstantArray::get(cast<ArrayType>(gv->getValueType()), entries));
+      }
       gv->setUnnamedAddr(GlobalValue::UnnamedAddr::Global);
       gv->setAlignment(Align(uint64_t(1) << s.align));
     }

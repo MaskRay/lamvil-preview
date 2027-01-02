@@ -52,6 +52,9 @@ static void findOnlyCalled(ModuleInfo &m, const std::vector<Func> &functions, co
     use(x.symbol);
   for (const Structor &x : m.structors)
     use(x.symbol);
+  for (uint32_t i = 0; i != m.relative_addresses.size(); ++i)
+    if (const uint32_t symbol = m.relative_addresses[i].symbol; symbol != ~0u)
+      use(symbol);
   for (const Func &f : functions) {
     if (is_dead[f.index])
       continue;
@@ -65,6 +68,20 @@ static void findOnlyCalled(ModuleInfo &m, const std::vector<Func> &functions, co
             use(f[operands[i]].extra);
       }
   }
+}
+
+// Lets passes make tables of addresses. Mach-O has no relocation for a distance from the table.
+static void allowRelativeTables(ModuleInfo &m) {
+  if (m.target.isMacOS())
+    return;
+  m.has_relative_tables = true;
+  for (uint32_t i = 0; i != m.symbols.size(); ++i) {
+    SymbolInfo &s = m.editSymbol(i);
+    s.is_near = s.is_object && s.is_non_null && s.is_dso_local && s.tls == TLSModel::None;
+  }
+  for (const Definition &d : m.definitions)
+    if (d.comdat != ~0u && m.symbols[d.symbol].linkage >= Linkage::Internal)
+      m.editSymbol(d.symbol).is_near = false;
 }
 
 BackendResult compileModule(Arena &arena, ModuleInfo &m, std::vector<Func> &functions, const std::string &output,
@@ -84,6 +101,7 @@ BackendResult compileModule(Arena &arena, ModuleInfo &m, std::vector<Func> &func
   PipelineOptions pipeline = options.pipeline;
   if (!options.has_passes)
     pipeline.passes = getDefaultPasses(options.opt_level);
+  allowRelativeTables(m);
   PipelineResult passes = runPasses(arena, m, functions, names, pipeline);
   if (!passes.error.empty()) {
     result.error = passes.error;

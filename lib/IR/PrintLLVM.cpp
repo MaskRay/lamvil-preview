@@ -41,6 +41,7 @@ class Printer {
   std::string typed(const Func &f, OpId op) const { return str(f[op].type) + " " + value(f, op); }
   std::string attributes(const ABIInfo &abi, uint32_t i) const;
   std::string linkage(const SymbolInfo &sym, bool is_definition) const;
+  void printTable(uint32_t symbol);
   void printVariable(const Definition &d);
   void printFunction(const Definition &d, const Func &f);
   void printOp(const Func &f, OpId op);
@@ -256,6 +257,20 @@ static std::string threadLocal(TLSModel t) {
          : t == TLSModel::LocalExec   ? "thread_local(localexec) "
          : t == TLSModel::InitialExec ? "thread_local(initialexec) "
                                       : "thread_local ";
+}
+
+void Printer::printTable(uint32_t symbol) {
+  const SymbolInfo &sym = m.symbols[symbol];
+  const std::string name = symbolName(symbol);
+  s += name + " = private unnamed_addr constant [" + std::to_string(sym.num_addresses) + " x i32] [";
+  for (uint32_t i = 0; i != sym.num_addresses; ++i) {
+    const auto &a = m.relative_addresses[sym.first_address + i];
+    s += i ? ", i32 " : "i32 ";
+    s += a.symbol == ~0u ? "0"
+                         : "trunc (i64 sub (i64 ptrtoint (ptr " + address(a.symbol, a.offset) +
+                               " to i64), i64 ptrtoint (ptr " + name + " to i64)) to i32)";
+  }
+  s += "], align 4\n";
 }
 
 void Printer::printVariable(const Definition &d) {
@@ -640,6 +655,8 @@ std::string Printer::run(const std::vector<Func> &functions, const OwnedVec<bool
     if (is_defined[i] || sym.is_dead)
       continue;
     if (sym.name.empty()) {
+      if (sym.num_addresses)
+        printTable(i);
       if (!sym.data)
         continue;
       std::string type, v = data(sym.data, sym.size, sym.first_reloc, sym.num_relocs, type);
