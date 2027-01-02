@@ -78,3 +78,17 @@ int around() {
   };
   return Local::f();
 }
+
+// An explicit specialization is declared before its full name is used in it.
+namespace named {
+template <class T> struct Own { using Other = T; };
+template <> struct Own<void> {
+  struct Type {
+    int member;
+  };
+  named::Own<void>::Type f() { return {1}; }
+  template <class T> named::Own<void>::Type g(T t) { return {t}; }
+  named::Own<char>::Other other;
+};
+int of_own = Own<void>().f().member + Own<void>().g(2).member;
+} // namespace named

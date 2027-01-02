@@ -1361,6 +1361,15 @@ Parser::ScopeRef Parser::scopeOf(const NameTree &n) {
         const TemplateTree *own = as<ClassTree>(c->owner)->tmpl;
         if (own && own->symbol == s && !own->is_specialization && isOwnArgs(n.args(), own->params))
           tree = as<ClassTree>(c->owner);
+        // template <> struct A<int> { struct B {}; n::A<int>::B b; }; needs it before its end declares it.
+        if (own && own->is_specialization && own->params.empty() && targetOf(own->primary) == s && !n.mask) {
+          Errors errors(u);
+          Cx cx;
+          cx.errors = &errors, cx.base = &tokens[base];
+          const Class *const self = u.lookup.classOfTree(cx, *as<ClassTree>(c->owner));
+          if (const QualType named = self ? knownType(n) : QualType(); named && named->record == self)
+            tree = as<ClassTree>(c->owner);
+        }
       }
       if (!tree && is_own_name)
         tree = ownTree(*s, n.args());
