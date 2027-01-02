@@ -631,7 +631,8 @@ bool Declarations::nameSameType(Symbol &a, Symbol &b) {
 bool Declarations::checkTypedef(const Cx &cx, Alias &a) {
   const Symbol *o = a.tree->symbol ? a.tree->symbol->prev : nullptr;
   const bool is_cxx = u.options.lang.isCXX();
-  while (o && (o->is_hidden || !(is_cxx ? namesType(targetOf(*o)) : o->kind == SymbolKind::Typedef)))
+  while (o &&
+         ((o->is_hidden && o->is_templated) || !(is_cxx ? namesType(targetOf(*o)) : o->kind == SymbolKind::Typedef)))
     o = o->prev;
   const bool is_member = a.tree->scope->kind == Scope::Class;
   if (!o || (is_cxx && ((o->is_templated && !o->is_local) || a.type->is_dependent || u.diags.sources.isSystem(a.loc))))

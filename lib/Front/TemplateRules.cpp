@@ -337,7 +337,8 @@ bool Parser::checkKind(Symbol &s, const Token *at) {
       if (o->is_injected)
         return complain(at, "member '" + std::string(s.name->name) + "' has the same name as its class");
   const Symbol *old = s.prev;
-  while (old && (old->is_hidden || old->is_injected || old->order > s.order))
+  // struct A { friend int f(A); };   template <class T> struct f;
+  while (old && ((old->is_hidden && old->is_templated) || old->is_injected || old->order > s.order))
     old = old->prev;
   if (!old || s.is_broken || (s.kind != SymbolKind::Template && old->kind != SymbolKind::Template))
     return true;

@@ -546,8 +546,16 @@ Decl *Declarations::create(const Cx &cx, DeclTree &t, const Env *env, DeclScope 
       return mergeType(v, *v.tree, env, u.loud) && update(v) ? &v : nullptr;
     }
     auto *const known = as<Entity>(findUnseen(*e));
-    if (!known)
+    if (!known) {
+      // int f() { int v(); return v(); }   int v;
+      const auto [first, last] = u.unseen.equal_range(t.name);
+      const bool is_variable = e->kind == DeclKind::Variable;
+      if (std::any_of(first, last, [&](const auto &o) {
+            return o.second->scope == scope && (o.second->kind == DeclKind::Variable) != is_variable;
+          }))
+        u.loud.report(e->loc, "redefinition of '" + std::string(t.name->name) + "' as different kind of symbol");
       return e;
+    }
     if (known->kind == DeclKind::Function) {
       const auto &old = as<Fn>(*known), &own = as<Fn>(*e);
       Scratch scratch;

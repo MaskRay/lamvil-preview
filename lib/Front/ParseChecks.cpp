@@ -79,6 +79,10 @@ void Parser::checkRedeclared(Symbol &s, const Token *at) {
       return complain(at, "member " + quoted(s.name) + " has the same name as its class"), false;
     if (o.is_injected && is_inner)
       return complain(at, "member of anonymous union redeclares " + quoted(s.name)), false;
+    // struct A { friend int f(A); };   int f;
+    if (o.is_hidden && o.kind == SymbolKind::Function && !o.is_templated && !declaresFunction(s) &&
+        s.kind != SymbolKind::Using && !isTag(s))
+      return complain(at, "redefinition of " + quoted(s.name) + " as different kind of symbol"), false;
     if (o.is_hidden || o.is_injected || o.kind == SymbolKind::Invalid || (s.kind == SymbolKind::Using && !is_inner))
       return true;
     if (o.kind == SymbolKind::Template && !is_inner)
@@ -616,7 +620,7 @@ bool Parser::checkMemberScope(const NameTree &n, const std::vector<TemplateList>
 
 // The message if the alias `word` cannot name the namespace. `s`: what it was declared as in the scope before.
 std::string Parser::aliasError(const Symbol *s, const Scope &members, const Token *word) {
-  while (s && s->is_hidden)
+  while (s && s->is_hidden && s->is_templated)
     s = s->prev;
   if (s && s->kind == SymbolKind::Using && (!s->target() || targetOf(s->target())->kind == SymbolKind::Invalid))
     return {};
@@ -799,9 +803,9 @@ bool Parser::checkConflicts(Symbol &s, const Token *at) {
     return a == word;
   };
   for (Symbol *o = s.prev; o; o = o->prev) {
-    if (o->is_hidden)
-      continue;
     const Symbol *const target = targetOf(&s);
+    if (o->is_hidden && (o->is_templated || (declaresFunction(*o) && declaresFunction(*target))))
+      continue;
     if (o->through() && (target->kind == SymbolKind::Using || isTag(*target)))
       continue;
     if (has_same_scope(*o))

@@ -301,3 +301,43 @@ struct WithFriend { friend int c_overload(WithFriend); }; // expected-error {{co
 struct __int128_t {}; // expected-error {{definition of type '__int128_t' conflicts with typedef of the same name}}
 typedef int __uint128_t; // expected-error {{typedef redefinition with different types ('int' vs 'unsigned __int128')}}
 typedef __int128 __int128_t;
+
+// Lookup does not find what only a friend declaration or a block declares, but another entity cannot have the name.
+namespace hidden {
+namespace Other { int used; struct UsedClass {}; }
+struct Friends {
+  friend int variable(Friends), enumerator(Friends), alias(Friends), space(Friends), class_template(Friends), used(Friends);
+  friend int overloaded(Friends), same_name(Friends);
+  friend struct AliasOfClass;
+  friend struct ClassTemplate;
+  friend struct UsedClass;
+  friend struct Defined;
+};
+int variable; // expected-error {{redefinition of 'variable' as different kind of symbol}}
+enum { enumerator }; // expected-error {{redefinition of 'enumerator'}}
+using alias = int; // expected-error {{redefinition of 'alias' as different kind of symbol}}
+namespace space = Other; // expected-error {{redefinition of 'space' as different kind of symbol}}
+template <class T> struct class_template {}; // expected-error {{redefinition of 'class_template' as different kind of symbol}}
+using Other::used; // expected-error {{target of using declaration conflicts with declaration already in scope}}
+using AliasOfClass = int; // expected-error {{typedef redefinition with different types ('int' vs}}
+template <class T> struct ClassTemplate {}; // expected-error {{redefinition of 'ClassTemplate' as different kind of symbol}}
+using Other::UsedClass; // expected-error {{target of using declaration conflicts with declaration already in scope}}
+long overloaded(long);
+template <class T> int overloaded(T);
+struct same_name {};
+struct Defined {};
+using Defined = Defined;
+int block() {
+  int in_block();
+  extern int variable_in_block;
+  return in_block() + variable_in_block;
+}
+int in_block; // expected-error {{redefinition of 'in_block' as different kind of symbol}}
+int variable_in_block(); // expected-error {{redefinition of 'variable_in_block' as different kind of symbol}}
+// A function beside the friend template of an instance.
+template <class T> struct Template {
+  template <class U> friend int beside_template(U) { return 1; }
+};
+Template<int> instance;
+int beside_template(long);
+} // namespace hidden
