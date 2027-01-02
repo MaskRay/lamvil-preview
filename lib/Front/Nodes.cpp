@@ -220,7 +220,7 @@ bool Nodes::isTemplateName(QualType type) {
   return type->kind == TypeKind::TemplateId && type->decl && type->args.empty();
 }
 
-static bool isUndefinedTemplate(QualType element) {
+bool Nodes::isUndefinedTemplate(QualType element) {
   const Class *const c = element->isRecord() ? as<Class>(element->record) : nullptr;
   return c && c->instance && c->instance->from && !c->instance->is_explicit_specialization &&
          c->completed != State::InProgress;

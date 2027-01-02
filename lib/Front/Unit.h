@@ -665,8 +665,9 @@ struct Lookup : Part {
   bool checkPlaceholder(const Cx &cx, const Field &f, SourceLoc loc);
   bool hasImplicit(const Class &c, const Identifier *id) const;
   void constructorsOf(Class &c, Found &out);
-  static bool hasNoMembers(QualType scope);
-  bool failScope(const Cx &cx, const NameTree &name, QualType scope);
+  // Returns why nothing can be found in `scope`: it is not defined, or no class or enumeration. Otherwise empty.
+  std::string scopeError(QualType scope);
+  bool checkScope(const Cx &cx, const NameTree &name, QualType scope);
   // Finds the declarations of a name. False after an error; to find none is an error unless `may_be_missing`.
   bool find(const Cx &cx, const NameTree &name, Found &out, bool may_be_missing = false, Class **naming = nullptr);
   // Checks that `found`, which `name` names, has a template if `name` is written with the keyword "template".

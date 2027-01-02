@@ -74,3 +74,44 @@ template <class T> concept Ylang = requires (T t) { n::Yarrow(t); }; // expected
 template <class T> auto y1(T t) -> decltype(::Yew(t)); // expected-error {{no member named 'Yew' in the global namespace}}
 template <class T> constexpr bool y2 = sizeof(n::M::Yucca(T())) == 1; // expected-error {{no member named 'Yucca' in 'n::M'}}
 template <class T> concept Zinnia = requires (T t) { zest(t); };
+
+// A class without a definition has no members to look for.
+template <class T> struct Undefined;
+template <class T> struct Undefined<T *> {};
+struct Incomplete;
+using AliasOfUndefined = Undefined<int>;
+int undefined1 = Undefined<int>::value; // expected-error {{implicit instantiation of undefined template 'Undefined<int>'}}
+int undefined2 = AliasOfUndefined::value; // expected-error {{implicit instantiation of undefined template 'Undefined<int>'}}
+int undefined3 = sizeof(typename Undefined<char>::type); // expected-error {{implicit instantiation of undefined template 'Undefined<char>'}}
+int undefined4 = Incomplete::value; // expected-error {{incomplete type 'Incomplete' named in nested name specifier}}
+int defined = Undefined<int *>::value; // expected-error {{no member named 'value' in 'Undefined<int *>'}}
+template <class T> int inTemplate(T) {
+  Incomplete::f(); // expected-error {{incomplete type 'Incomplete' named in nested name specifier}}
+  Undefined<T>::f(); // expected-error {{implicit instantiation of undefined template 'Undefined<long>'}}
+  return Undefined<int>::f(); // expected-error {{implicit instantiation of undefined template 'Undefined<int>'}}
+}
+int instance = inTemplate(1L); // expected-note {{in instantiation of function template specialization 'inTemplate<long>' requested here}}
+struct Unfinished {
+  int i = Unfinished::value; // expected-error {{no member named 'value' in 'Unfinished'}}
+};
+template <class T> char noMember(...);
+template <class T> int noMember(typename Undefined<T>::type *);
+static_assert(sizeof(noMember<int>(0)) == 1);
+// Nothing is found in Typing<int> while the type of its member is computed, which is no error.
+template <class...> using Void = void;
+template <class T, class = void> struct Pick { using type = char; };
+template <class T> struct Pick<T, Void<typename T::later>> { using type = long; };
+template <class T> struct Typing {
+  using type = typename Pick<Typing>::type;
+  static_assert(sizeof(type) == 1);
+  int i;
+};
+Typing<int>::type typing;
+template <class T> auto has(int) -> decltype(T::nope, 1L) { return 1; }
+template <class T> char has(...) { return 2; }
+template <class T> struct TypingFunction {
+  template <class U = TypingFunction> static auto f() -> decltype(has<U>(0)) { return 0; }
+  int array[sizeof(f())];
+  using type = decltype(f());
+};
+TypingFunction<int>::type typing_function;

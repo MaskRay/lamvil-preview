@@ -109,6 +109,8 @@ struct Nodes : Part {
   static bool isTemplateName(QualType type);
   // Whether the type is complete, or can be completed now. Errors in the class itself go to Unit::loud.
   bool tryComplete(QualType type);
+  // Whether `element`, which is incomplete, is a specialization of a template without a definition.
+  static bool isUndefinedTemplate(QualType element);
   // `problem`: what the message says in front of the type.
   bool requireComplete(const Cx &cx, QualType type, SourceLoc loc, const char *problem = "incomplete type");
   bool requireCompleteResult(const Cx &cx, NodeId callee, QualType result, SourceLoc loc);

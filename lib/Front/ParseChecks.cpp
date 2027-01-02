@@ -859,6 +859,9 @@ std::string Parser::missingName(const NameTree &n, const char *what) {
   for (const NameTree *q = n.scope(); q; q = q->scope())
     if (q->symbol && !q->has_args && targetOf(q->symbol)->kind == SymbolKind::Template)
       return "use of class template '" + wordsOf(*q) + "' requires template arguments";
+  if (const QualType known = n.scope() ? knownType(*n.scope()) : QualType())
+    if (std::string message = u.lookup.scopeError(known); !message.empty())
+      return message;
   return std::string("no ") + what + " named '" + wordsOf(n) + "'" + placeOf(n);
 }
 

@@ -115,8 +115,8 @@ QualType Types::ofName(const Cx &cx, const NameTree &n, bool only_types) {
       return of_instance();
     if (!d && u.isBroken(n.id))
       return cx.follow(loc, {}), QualType();
-    if (!d && !cx.failed() && scope && Lookup::hasNoMembers(scope))
-      return u.lookup.failScope(cx, n, scope), QualType();
+    if (!d && !cx.failed() && scope && !u.lookup.checkScope(cx, n, scope))
+      return {};
     if (!d && !cx.failed() && !n.isQualified() && n.local_class())
       return cx.fail(loc, "use of undeclared identifier " + word()), QualType();
     if (!d && !cx.failed())

@@ -771,13 +771,25 @@ Decl *Lookup::findType(const Cx &cx, const NameTree &n, QualType scope, bool onl
   return d;
 }
 
-bool Lookup::hasNoMembers(QualType scope) { return !scope->isRecord() && !scope->isEnum() && !scope->is_dependent; }
+std::string Lookup::scopeError(QualType scope) {
+  Class *const c = scope->isRecord() ? as<Class>(scope->record) : nullptr;
+  // The class may be incomplete because the type of one of its members is being computed. Do not complete it here.
+  if (c && !c->is_complete && !c->is_open && c->completed != State::InProgress && c->completed != State::Failed &&
+      u.templates.chooseDefinition(*c) && c->tree && !c->tree->definition && !c->tree->inner)
+    return Nodes::isUndefinedTemplate(scope)
+               ? "implicit instantiation of undefined template '" + u.print(scope) + "'"
+               : "incomplete type '" + u.print(scope) + "' named in nested name specifier";
+  return c || scope->isEnum() || scope->is_dependent
+             ? ""
+             : "type '" + u.print(scope) + "' cannot be used prior to '::' because it has no members";
+}
 
-bool Lookup::failScope(const Cx &cx, const NameTree &n, QualType scope) {
-  return cx.failTo(cx.loc(n.scope()        ? n.scope()->extent
-                          : n.scope_type() ? n.scope_type()->extent
-                                           : n.extent),
-                   "type '" + u.print(scope) + "' cannot be used prior to '::' because it has no members");
+bool Lookup::checkScope(const Cx &cx, const NameTree &n, QualType scope) {
+  const std::string message = scopeError(scope);
+  return message.empty() || cx.failTo(cx.loc(n.scope()        ? n.scope()->extent
+                                             : n.scope_type() ? n.scope_type()->extent
+                                                              : n.extent),
+                                      message);
 }
 
 bool Lookup::checkTemplateKeyword(const Cx &cx, const NameTree &n, std::span<Decl *const> found) {
@@ -836,8 +848,8 @@ bool Lookup::find(const Cx &cx, const NameTree &n, Found &out, bool may_be_missi
     return cx.followTo(loc, {});
   const std::string word =
       converted ? "'operator " + u.print(converted) + "'" : "'" + std::string(n.id ? n.id->name : "") + "'";
-  if (scope && hasNoMembers(scope))
-    return failScope(cx, n, scope);
+  if (scope && !checkScope(cx, n, scope))
+    return false;
   if (!scope && !n.is_global)
     return cx.failTo(loc, "use of undeclared identifier " + word);
   return cx.followTo(loc,
