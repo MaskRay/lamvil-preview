@@ -428,6 +428,7 @@ NameTree *Parser::readName(NameUse use) {
   TypeTree *outer_type = nullptr;
   ScopeRef r;
   bool is_qualified = false;
+  uint32_t num_unnamed = u.num_unnamed;
   if (at(Tok::ColonColon)) {
     next();
     outer = make<NameTree>(first);
@@ -486,7 +487,12 @@ NameTree *Parser::readName(NameUse use) {
       found = lookupIn(r, n->id, want);
     else if (!found && (use != NameUse::Declarator || at(Tok::ColonColon) || !isNewName()))
       found = want == Want::Any ? lookupWord(word) : lookup(n->id, want);
-    n->symbol = found, n->setIn(found.in, arena);
+    n->symbol = found;
+    // using A = C<[] {}>; A::f(); The lookup created a closure type for the lambda-expression, but the analysis has
+    // another one: let it look for the member in the class that it has.
+    const bool has_own_class = is_qualified && found.in && num_unnamed != u.num_unnamed;
+    if (!has_own_class)
+      n->setIn(found.in, arena);
     if (found.is_ambiguous && (use != NameUse::Declarator || at(Tok::ColonColon))) {
       complain(word, ambiguity(*n->id, found));
       n->symbol = arena.create<Symbol>(*n->symbol);
@@ -500,7 +506,7 @@ NameTree *Parser::readName(NameUse use) {
         r.kind == ScopeRef::Dependent || (is_qualified ? found.may_be_in_base : found.local_class != nullptr);
     if (n->symbol && n->symbol->kind == SymbolKind::Invalid)
       return use == NameUse::Expression && skipInvalidName(*n) ? n : failSilently();
-    if (n->symbol && !n->in())
+    if (n->symbol && !found.in)
       n->mask |= maskOf(n->symbol);
     if (use == NameUse::Expression)
       n->mask |= maskOfThis(n->symbol);
@@ -516,7 +522,7 @@ NameTree *Parser::readName(NameUse use) {
     }
     if (isTemplateIdAhead(*n, r)) {
       // In A<T>, the A in A<int> is the template, which does not depend on T.
-      const Symbol *const s = n->symbol && !n->in() && n->symbol->is_injected ? n->symbol : nullptr;
+      const Symbol *const s = n->symbol && !found.in && n->symbol->is_injected ? n->symbol : nullptr;
       if (s && as<ClassTree>(s->tree)->tmpl)
         n->mask = outer_mask | maskOf(as<ClassTree>(s->tree)->symbol);
       if (!parseTemplateArgs(*n))
@@ -541,6 +547,7 @@ NameTree *Parser::readName(NameUse use) {
       return n;
     next();
     outer = n, outer_type = nullptr;
+    num_unnamed = u.num_unnamed;
     r = is_open && !n->symbol ? ScopeRef{ScopeRef::Dependent} : scopeOf(*n);
     if (r.kind == ScopeRef::None && !is_failed) {
       // A class that is not complete, or no class. The analysis says so when it needs the name.

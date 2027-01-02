@@ -101,6 +101,30 @@ struct Constant {
 };
 static_assert(Constant::f() == 5 && Constant::f() == 5);
 
+// A lambda-expression has one closure type, however often the alias is named.
+template <auto L> struct OfClosure {
+  static int count() {
+    static int n = 0;
+    return ++n;
+  }
+  using Self = OfClosure;
+};
+using InNamespace = OfClosure<[] { return 1; }>;
+struct HasClosure : OfClosure<[] { return 2; }> {
+  using InClass = OfClosure<[] { return 3; }>;
+};
+static_assert(__is_same(InNamespace, InNamespace::Self));
+template <class T, auto L = [] { return sizeof(T); }> struct DefaultClosure : OfClosure<L> {};
+using OfInt = DefaultClosure<int>;
+static_assert(__is_same(OfInt::Self, OfInt::Self) && !__is_same(OfInt::Self, DefaultClosure<int>::Self));
+int countNamed() {
+  using InBlock = OfClosure<[] { return 4; }>;
+  static_assert(__is_same(InBlock, InBlock::Self));
+  InBlock::Self *p = nullptr;
+  InNamespace::count(), HasClosure::count(), HasClosure::InClass::count(), InBlock::count();
+  return !p * 10000 + InNamespace::count() * 1000 + HasClosure::count() * 100 + HasClosure::InClass::count() * 10 + InBlock::count();
+}
+
 int main() {
   printf("%d %d %d\n", other(), Two().both(), twice());
   printf("%d %d\n", function(), function());
@@ -118,5 +142,6 @@ int main() {
   Template<char, int, char> t, u;
   printf("%d %d %d %d %d %d\n", t.m, u.m, t.f(), t.f(), t.g(1), t.g('a'));
   printf("%d %d\n", Internal().f(), local());
+  printf("%d\n", countNamed());
 }
 #endif
