@@ -484,18 +484,6 @@ OpId FunctionLowering::newObject(const Node &n) {
   const uint32_t align = alignOf(info.type);
   const bool is_array = info.count != NodeId::None;
   OpId count = OpId::None, bytes = longInteger(size);
-  const LabelId start = newLabel(), end = newLabel();
-  const BlockId outer_conditional = conditional_block;
-  const OpId null = f.getConst(Opcode::ConstNull, l.ptr, 0);
-  SmallVector<Incoming, 3> values;
-  // Goes to `end` with a null pointer if `is_null`.
-  auto skip_if = [&](OpId is_null, LabelId next) {
-    if (conditional_block == BlockId::None)
-      conditional_block = block;
-    values.push_back({OpId::None, block, null});
-    branch(is_null, end, next);
-    place(next);
-  };
   if (is_array) {
     count = scalar(info.count);
     const uint64_t most = (INT64_MAX - info.cookie) / std::max<uint64_t>(size, 1);
@@ -506,24 +494,10 @@ OpId FunctionLowering::newObject(const Node &n) {
       OpId is_invalid = compare(Pred::UGT, count, longInteger(most));
       if (info.num_inits)
         is_invalid = arithmetic(Opcode::Or, is_invalid, compare(Pred::ULT, count, longInteger(info.num_inits)));
-      // [expr.new]/8: an invalid size gives null if the allocation function is noexcept, and throws otherwise.
-      if (l.options.exceptions) {
-        const LabelId valid = newLabel();
-        if (info.may_return_null || isPlacementNew(*info.allocate)) {
-          skip_if(is_invalid, valid);
-        } else {
-          const LabelId invalid = newLabel();
-          branch(is_invalid, invalid, valid);
-          place(invalid);
-          runtimeCall("__cxa_throw_bad_array_new_length", l.void_type, {}, true);
-          unreachable();
-          place(valid);
-        }
-      }
+      // As by clang, the allocation function gets a size that is never there. [expr.new]/8 wants
+      // std::bad_array_new_length, but the call that throws it makes other functions be inlined: 7-Zip gets 8% larger.
       bytes = arithmetic(Opcode::Add, arithmetic(Opcode::Mul, count, longInteger(size)), longInteger(info.cookie));
-      // Without exceptions, the allocation function gets a size that is never there.
-      if (!l.options.exceptions)
-        bytes = select(is_invalid, longInteger(-1), bytes);
+      bytes = select(is_invalid, longInteger(-1), bytes);
     }
   }
 
@@ -533,8 +507,15 @@ OpId FunctionLowering::newObject(const Node &n) {
                            : allocate(*info.allocate, bytes, info.has_align ? align : 0, info.placement, placement);
 
   const bool has_value = info.init != NodeId::None || info.filler != NodeId::None;
-  if (info.may_return_null && (has_value || info.cookie))
-    skip_if(compare(Pred::EQ, pointer, null), start);
+  const bool may_be_null = info.may_return_null && (has_value || info.cookie);
+  const LabelId start = newLabel(), end = newLabel();
+  const BlockId before = block, outer_conditional = conditional_block;
+  if (may_be_null) {
+    if (conditional_block == BlockId::None)
+      conditional_block = block;
+    branch(compare(Pred::EQ, pointer, f.getConst(Opcode::ConstNull, l.ptr, 0)), end, start);
+    place(start);
+  }
   const size_t index = cleanups.size();
   const bool is_freed = info.free && has_value && l.options.exceptions && !isPlacementNew(*info.allocate);
   if (is_freed) {
@@ -594,10 +575,11 @@ OpId FunctionLowering::newObject(const Node &n) {
   requireBlock();
   if (is_freed)
     deactivate(index);
-  if (values.empty())
+  if (!may_be_null)
     return object;
   conditional_block = outer_conditional;
-  values.push_back({OpId::None, block, object});
+  const Incoming values[] = {{OpId::None, before, f.getConst(Opcode::ConstNull, l.ptr, 0)},
+                             {OpId::None, block, object}};
   branch(end);
   place(end);
   return phi(l.ptr, values);

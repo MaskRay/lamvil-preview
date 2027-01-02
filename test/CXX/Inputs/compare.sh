@@ -25,7 +25,6 @@ symbols "$2-O0.o" > "$2.own"
 # - Lambdas in constants need no code.
 # - Constants of the file that only functions use as values.
 # - The number of functions that initialize variables.
-# - clang does not check the length of new T[n].
 only_clang='[CD]2E[^ ]* W$\|CI2[^ ]* W$\|_ZTv0_.* W$\|_GLOBAL__sub_I'
-only_lamvil='[CD]2E[^ ]* W$\|CI2[^ ]* W$\|is_constant_evaluatedv W$\|_ZT[CTV][^ ]* V$\|U[lt][^ ]*_cl[EI][^ ]* [tW]$\|7VirtualC1Ei\|_ZN*[^ ]*L[0-9][^ ]* [dr]$\|_GLOBAL__sub_I\|__tls_init\.\|__array_destructor\|__cxa_throw_bad_array_new_length U$'
+only_lamvil='[CD]2E[^ ]* W$\|CI2[^ ]* W$\|is_constant_evaluatedv W$\|_ZT[CTV][^ ]* V$\|U[lt][^ ]*_cl[EI][^ ]* [tW]$\|7VirtualC1Ei\|_ZN*[^ ]*L[0-9][^ ]* [dr]$\|_GLOBAL__sub_I\|__tls_init\.\|__array_destructor'
 ! diff -a "$2.names" "$2.own" | grep -a '^[<>]' | grep -av "^< .*\($only_clang\)" | grep -av "^> .*\($only_lamvil\)"
