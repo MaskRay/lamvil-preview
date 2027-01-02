@@ -535,6 +535,7 @@ private:
   bool hasLogicalOperator(const Token *p, const Token *end) const;
   // For "<" at t behind the member `n`: whether it can begin the arguments of a template.
   bool mayBeginArgs(const ExprTree &object, bool is_arrow, NameTree &n);
+  bool isUndeclared(const NameTree &n);
   bool checkOwnMember(const NameTree &n);
   NameTree *nameOf(Symbol &s, const Token *at);
   std::string wordsOf(const NameTree &n) const;

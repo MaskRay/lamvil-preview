@@ -94,9 +94,15 @@ bool Parser::hasKnownType(const ExprTree &e) const {
 }
 
 // Nothing has the name, whatever the arguments of templates are. In a call the types of the arguments may know it.
-static bool isUndeclared(const NameTree &n) {
-  return !n.symbol && !n.local_class() && !(n.isQualified() ? n.mask : n.mask & ~UsesFrame) &&
-         n.function_kind == FunctionKind::Plain && !n.id->builtin && n.id->name != "__null";
+bool Parser::isUndeclared(const NameTree &n) {
+  if (n.symbol || n.local_class() || (n.isQualified() ? n.mask : n.mask & ~UsesFrame) ||
+      n.function_kind != FunctionKind::Plain || n.id->builtin || n.id->name == "__null")
+    return false;
+  // In A<decltype(undeclared)>::f, the class is unknown because of the error in its argument, which is reported there.
+  for (const NameTree *q = n.scope(); q; q = q->scope())
+    if (q->has_args && !knownType(*q))
+      return false;
+  return true;
 }
 
 // Whether it is a number, a pointer to characters or null in all instances, for the operands that are easy to tell. As

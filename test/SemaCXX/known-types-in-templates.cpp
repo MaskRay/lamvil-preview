@@ -138,3 +138,16 @@ template <class T> struct Typedefs {
   };
 };
 void typedefs(Typedefs<int>::Nested n) { n.f(0); }
+// A class with a faulty argument has no second error for its members.
+struct Operand {};
+template <class T> struct Id {
+  using type = Id;
+  static int f();
+  static int v;
+};
+template <class T> int faultyArguments(T) {
+  Id<decltype(undeclared(Operand()))>::f(); // expected-error {{use of undeclared identifier 'undeclared'}}
+  Id<decltype(Operand().absent)>::v = 1; // expected-error {{no member named 'absent' in 'Operand'}}
+  Id<decltype(Operand() + 1)>::type::f(); // expected-error {{invalid operands to binary expression ('Operand' and 'int')}}
+  return Id<Operand>::none; // expected-error {{no member named 'none' in 'Id<Operand>'}}
+}
