@@ -1352,8 +1352,11 @@ bool Declarations::typed(Var &v, bool is_quiet) {
   if ((v.is_static_member && !v.instance && !checkStaticMember(cx, v)) || !merge(v, t, errors))
     return fail();
   // The type in the definition of a static member can need the complete class.
-  if (const Class *c = Templates::classAround(v.scope); !(c && c->is_being_defined) && !update(v))
-    return fail();
+  if (Class *const c = Templates::classAround(v.scope); !(c && c->is_being_defined)) {
+    completeInstance(c);
+    if (!update(v))
+      return fail();
+  }
   // The initializer in the class has the rest of the type.
   if (v.is_static_member && !v.instance && t.style != InitStyle::None && !isOpen(v.env) &&
       (u.init.containsAuto(type) || (type->isArray() && type->is_unbounded)))

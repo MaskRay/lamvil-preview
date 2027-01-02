@@ -305,6 +305,12 @@ template <class T> struct MemberClass {
   char array[Known<MemberClass>::value];
 };
 static_assert(sizeof(MemberClass<int>::Inner) == 1, "");
+template <class T> struct MemberDefinition {
+  static char array[];
+  char field[Known<MemberDefinition>::value];
+};
+template <class T> char MemberDefinition<T>::array[Known<MemberDefinition<T>>::value];
+static_assert(sizeof(MemberDefinition<int>::array) == 1, "");
 // The class instantiates its unscoped enumerations, so the later function is not the first that needs KnownField.
 template <class T, class = void> struct KnownField { static constexpr int value = 1; };
 template <class T> struct KnownField<T, decltype(void(T::later))> { static constexpr int value = 2; };
