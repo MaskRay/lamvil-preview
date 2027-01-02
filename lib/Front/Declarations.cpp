@@ -2416,6 +2416,9 @@ bool Declarations::complete(EnumDecl &e) {
     return false;
   if (u.isStackLow())
     return u.templates.failDepth(u.loud, e.loc);
+  completeInstance(Templates::classAround(e.scope));
+  if (e.completed != State::Unknown)
+    return e.completed == State::Known;
   e.completed = State::InProgress;
   e.slots = u.arena.array<Decl *>(t->enumerators.size());
   Scratch scratch;

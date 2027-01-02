@@ -99,6 +99,8 @@ int caught() {
   }
 }
 template struct n::Chars<char>;
+PlaneAngle::type angle;
+static_assert(CheckDimension<LineLength>::value == 1, "");
 struct HasRowVector { RowVector<Row::Entry> entries; };
 static_assert(sizeof(HasRowVector) == 2 * sizeof(void *), "");
 int elsewhere() __asm__("_ZN1n9ElsewhereIcE3getEv");

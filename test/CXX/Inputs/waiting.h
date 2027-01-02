@@ -442,3 +442,10 @@ struct Row {
   RowVector<Entry> entries;
   RowVector<RowVector<Entry>> rows;
 };
+// The value of an enumerator needs PlaneAngle, whose base has a default argument with the same value.
+template <class T> struct DimensionPair {};
+template <class T> char isRegistered(const T &);
+template <class T> struct CheckDimension { enum { value = sizeof(isRegistered(DimensionPair<T>())) }; };
+template <class T, int = CheckDimension<T>::value> struct Dimension { using type = T; };
+struct PlaneAngle : Dimension<PlaneAngle> {};
+struct LineLength : Dimension<LineLength> {};
