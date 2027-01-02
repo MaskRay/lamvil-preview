@@ -158,7 +158,10 @@ bool Parser::expect(Tok k) {
   while (!at(Tok::RParen) && !at(Tok::RBracket) && !at(Tok::RBrace) && !at(Tok::Semi) && !at(Tok::Eof) &&
          !leadsToCursor(t))
     t = after(t);
-  accept(k);
+  // In f(a}; the brace closes the parenthesis, see Preprocessor::matchBrackets().
+  const Tok open = k == Tok::RParen ? Tok::LParen : k == Tok::RBracket ? Tok::LBracket : Tok::LBrace;
+  if (at(k) || ((at(Tok::RParen) || at(Tok::RBracket) || at(Tok::RBrace)) && tokens[t->match].is(open)))
+    next();
   return true;
 }
 

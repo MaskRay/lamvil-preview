@@ -238,6 +238,11 @@ void Preprocessor::matchBrackets() {
       tokens[open].match = std::max(open, std::min(last, end) - 1);
     }
   };
+  // How many more of ")", "]" and "}" there are than of what opens them. In f(a[0)); the first ")" stands for "]".
+  int num_excess[distance] = {};
+  for (const Token &t : tokens)
+    if (t.kind >= Tok::LParen && t.kind <= Tok::RBrace)
+      num_excess[(unsigned(t.kind) - unsigned(Tok::LParen)) % distance] += t.kind <= Tok::LBrace ? -1 : 1;
   // The semicolons in each open bracket: only those of "for", "if" and "switch" can have any.
   std::vector<unsigned> num_semicolons;
   for (uint32_t i = 0; i != tokens.size(); ++i) {
@@ -256,6 +261,16 @@ void Preprocessor::matchBrackets() {
       continue;
     if (t.kind <= Tok::LBrace) {
       open_brackets.push(i);
+      continue;
+    }
+    // It ends a block only behind a statement: { f(a); ), but not { f(a)); }.
+    int &excess = num_excess[unsigned(t.kind) - unsigned(Tok::RParen)];
+    const Token *const open = excess > 0 && !open_brackets.empty() ? &tokens[open_brackets.back()] : nullptr;
+    if (open && unsigned(open->kind) + distance != unsigned(t.kind) &&
+        (!open->is(Tok::LBrace) || tokens[i - 1].is(Tok::Semi) || tokens[i - 1].is(Tok::RBrace))) {
+      --excess;
+      t.match = open_brackets.pop();
+      tokens[t.match].match = i;
       continue;
     }
     // Only a brace closes what is inside of braces.

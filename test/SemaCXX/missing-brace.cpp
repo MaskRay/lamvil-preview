@@ -3,6 +3,12 @@
 struct Base { virtual Base *get(); };
 struct Unfinished : virtual Base; // expected-error {{expected '{' after base class list}}
 struct Derived : Base { Unfinished *get(); }; // expected-error {{return type of virtual function 'get' is not covariant}}
+// The surplus parenthesis does not stand for the brace that is missing below.
+struct Surplus {
+  int n;
+  int first() { int x = (n)); return x; } // expected-error {{extraneous ')' before ';'}}
+  int second() { return first(); }
+};
 int f(int x) {
   if (x) {
     return 1;
