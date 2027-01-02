@@ -834,14 +834,17 @@ struct Declarations : Part {
   // specification in it is instantiated. What that names can need the instance, which can need the same: a partial
   // specialization that is being chosen. `c` can be null. Does nothing while a class is being completed.
   void completeInstance(Class *c);
-  bool complete(EnumDecl &e);
+  // `block`: the context of the statement that defines a local enumeration, which knows the lambdas around it, or null.
+  bool complete(EnumDecl &e, const Cx *block = nullptr);
   // C23.
   bool isSameTag(QualType a, QualType b, bool is_anonymous);
   // Computes the type and the parameters. A deduced return type needs result().
   bool typed(Fn &f);
   // `is_quiet`: the use of a specialization of a variable template that needs the type reports no errors.
   bool typed(Var &v, bool is_quiet = true);
-  bool typed(Alias &a);
+  // `type`: the written type if it is known. In a block, only the statement knows the lambdas around it, and another
+  // evaluation would create another closure type.
+  bool typed(Alias &a, QualType type = {});
   bool typed(Tmpl &t);
   // Creates the body, also of an implicit function. False if there is no definition or it has an error. `is_pattern`:
   // only looks for errors; the parameters of the templates around the function are open.

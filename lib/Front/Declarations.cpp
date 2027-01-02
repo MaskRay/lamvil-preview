@@ -1456,7 +1456,7 @@ bool Declarations::update(Var &v) {
   }
 }
 
-bool Declarations::typed(Alias &a) {
+bool Declarations::typed(Alias &a, QualType type) {
   if (a.typed == State::Known || !a.tree)
     return a.typed = State::Known, true;
   if (a.typed != State::Unknown)
@@ -1473,7 +1473,8 @@ bool Declarations::typed(Alias &a) {
   if (!u.templates.checkDepth(cx, cx.loc(t.type->extent)))
     return a.typed = State::Failed, false;
   Attributes attrs;
-  QualType type = u.type_trees.of(cx, *t.type);
+  if (!type)
+    type = u.type_trees.of(cx, *t.type);
   if (type && !u.type_trees.checkLocalVLA(cx, type, a.loc))
     return a.typed = State::Failed, false;
   if (type && !t.attributes().empty())
@@ -2418,7 +2419,7 @@ static TypeKind underlyingKind(__int128 min, __int128 max, bool is_short) {
                                          : TypeKind::ULong;
 }
 
-bool Declarations::complete(EnumDecl &e) {
+bool Declarations::complete(EnumDecl &e, const Cx *block) {
   if (e.completed == State::Known || !e.tree)
     return true;
   if (e.completed != State::Unknown)
@@ -2436,7 +2437,9 @@ bool Declarations::complete(EnumDecl &e) {
   e.completed = State::InProgress;
   e.slots = u.arena.array<Decl *>(t->enumerators.size());
   Scratch scratch;
-  const Cx cx = contextIn(u, *t, e.env, &scratch.state, u.loud);
+  Cx cx = contextIn(u, *t, e.env, &scratch.state, u.loud);
+  if (block)
+    cx.this_type = u.operators.thisTypeIn(*block), scratch.state.lambda = block->state->lambda;
   e.definition_loc = cx.loc(t->extent);
   Attributes attrs;
   u.type_trees.attributesOf(cx, t->attributes(), attrs);

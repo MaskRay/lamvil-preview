@@ -302,3 +302,40 @@ struct A {
 };
 static_assert(A().a == 2 && A().b == 3);
 } // namespace member_initializers
+
+// The types of aliases and the values of enumerators in a lambda are those of its copies.
+namespace aliases_of_copies {
+struct S {
+  int member;
+  void get();
+  int get() const;
+  void f() {
+    [*this] {
+      typedef decltype((member)) Member;
+      static_assert(__is_same(Member, const int &));
+      using Result = decltype(get());
+      static_assert(__is_same(Result, int));
+#ifdef __lamvil__ // clang takes the member of the S around the lambda.
+      enum { is_const = __is_same(decltype((member)), const int &) };
+      static_assert(is_const);
+#endif
+      [*this] mutable {
+        typedef decltype((member)) Member;
+        static_assert(__is_same(Member, int &));
+      }();
+    }();
+  }
+};
+void f(int copy) {
+  [copy] {
+    [&] {
+      typedef decltype((copy)) Copy;
+      static_assert(__is_same(Copy, const int &));
+    }();
+    [&](auto) {
+      using Copy = decltype((copy));
+      static_assert(__is_same(Copy, const int &));
+    }(1);
+  }();
+}
+} // namespace aliases_of_copies

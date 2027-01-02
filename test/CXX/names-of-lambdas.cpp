@@ -80,6 +80,21 @@ int inLocalClass() {
   return 1;
 }
 template <class T> inline auto variable = []<class U>(U) requires C2<T, U> { return 1; };
+// The closure type in an alias belongs to the function, and is counted once.
+template <class T> struct OfClosure {
+  static int count() {
+    static int n = 0;
+    return ++n;
+  }
+};
+inline int inAlias() {
+  auto before = [] { return 0; };
+  using A = OfClosure<decltype([] { return 1; })>;
+  typedef decltype([](int i) { return i; }) Typedef;
+  auto after = [] { return 2; };
+  return before() + A::count() + Typedef()(3) + after();
+}
+
 int main() {
   plain(1), generic<int, 2>(), packs<Has, int, char>(), Member<int>().f('a'), Member<int>().g(), friendly(Member<int>());
   Member<int *>().f(), variable<int>('a');
@@ -89,5 +104,5 @@ int main() {
   a(1, 2, 3, 4), b(1), b(1, 2, 'a'), c(Value<1>()), c(Value<1>(), Value<'a'>());
   d(Two<int, char>(), Many<int>()), e(1), f(1);
   int (*p)(int) = e, (*q)(int) = f;
-  p(1), q(1), counted(), inTypeid(1);
+  p(1), q(1), counted(), inTypeid(1), inAlias();
 }

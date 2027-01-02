@@ -2043,7 +2043,7 @@ bool Statements::declarations(const Cx &cx, std::span<DeclTree *const> decls, Sm
       if (t.is_elaborated)
         break;
       auto *e = as<EnumDecl>(declareLocal(cx, t));
-      if (!e || (t.is_definition && !u.decls.complete(*e)))
+      if (!e || (t.is_definition && !u.decls.complete(*e, &cx)))
         return false;
       break;
     }
@@ -2066,7 +2066,7 @@ bool Statements::declarations(const Cx &cx, std::span<DeclTree *const> decls, Sm
           setEntity(cx, *t.symbol, a);
         if (!u.decls.checkTypedef(cx, *a))
           return false;
-      } else if (!u.decls.typed(*a)) {
+      } else if (!u.decls.typed(*a, type)) {
         return false;
       }
       if (u.unit.written)
