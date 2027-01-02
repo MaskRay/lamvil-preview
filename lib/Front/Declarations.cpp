@@ -937,7 +937,11 @@ void Declarations::outlined(const Cx &cx, Symbol &s, Decl *&slot) {
     return;
   }
   if (s.tree->kind == DeclTreeKind::Typedef) {
-    if (const QualType type = u.type_trees.of(own, *as<TypedefTree>(s.tree)->type)) {
+    QualType type = u.type_trees.of(own, *as<TypedefTree>(s.tree)->type);
+    Attributes attrs;
+    if (type)
+      type = u.type_trees.withAttributes(own, type, s.tree->attributes(), attrs);
+    if (type) {
       Alias *const a = u.create<Alias>(DeclKind::Typedef, 0, s.name, type);
       a->typed = State::Known;
       slot = a;

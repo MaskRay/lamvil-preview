@@ -92,3 +92,11 @@ template <> struct Own<void> {
 };
 int of_own = Own<void>().f().member + Own<void>().g(2).member;
 } // namespace named
+
+// A local typedef with attributes.
+template <class T> struct SizeOfVector { static constexpr int value = 1; };
+template <> struct SizeOfVector<float __attribute__((vector_size(8)))> { static constexpr int value = 2; };
+void local_vectors() {
+  typedef float Vector __attribute__((vector_size(8)));
+  static_assert(SizeOfVector<Vector>::value == 2);
+}
