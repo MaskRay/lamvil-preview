@@ -1211,9 +1211,16 @@ NodeId Operators::memberCXX(const Cx &outer, NodeId e, bool is_arrow, const Name
     return u.nodes.toVoid(cx, e);
   }
   // Signatures in a class can use the members before them.
-  if (!type->record->is_being_defined && !u.nodes.requireComplete(cx, type, loc, "member access into incomplete type"))
-    return Bad;
   Class &r = classOf(*type->record);
+  const bool is_inside = Lookup::isIn(cx, r);
+  // The members of a class are also declared in order where lamvil knows all of them.
+  if (!is_inside && u.lookup.visibleOrder(cx, r) != ~0u) {
+    ++u.decls.num_unfinished;
+    return cx.fail(loc, "member access into incomplete type '" + u.print(type) + "'");
+  }
+  if (!(is_inside && (r.is_being_defined || u.decls.isTypingMember(r))) &&
+      !u.nodes.requireComplete(cx, type, loc, "member access into incomplete type"))
+    return Bad;
   if (n.function_kind == FunctionKind::Destructor) {
     // The class of the object has its own name.
     const NameTree *const named = n.type() && n.type()->kind == TypeTreeKind::Name ? n.type()->name : nullptr;

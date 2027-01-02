@@ -490,16 +490,40 @@ void Lookup::constructorsOf(Class &c, Found &out) {
     addOnce(out, t);
 }
 
+bool Lookup::isIn(const Cx &cx, const Class &c) {
+  for (const Env *env = cx.env; env; env = env->outer)
+    if (env->kind == Env::OfClass && env->cls == &c)
+      return true;
+  return false;
+}
+
+uint32_t Lookup::visibleOrder(const Cx &cx, const Class &c) {
+  uint32_t order = ~0u;
+  for (const Unit::MemberInProgress &m : u.members_in_progress)
+    if (m.parent == &c)
+      order = std::min(order, m.symbol->order);
+  if (order == ~0u)
+    return order;
+  bool is_body = false;
+  for (const Env *env = cx.env; env; env = env->outer) {
+    if (env->kind == Env::OfFrame)
+      is_body |= env->frame->function && env->frame->function->typed == State::Known;
+    else if (env->kind == Env::OfClass && env->cls == &c)
+      return is_body ? ~0u : order;
+  }
+  return order;
+}
+
 void Lookup::search(Class &c, const Identifier *id, bool is_type, SmallVector<Place> &found, const Class *virtual_base,
-                    bool *skips_others) {
+                    bool *skips_others, uint32_t order) {
   if (!u.templates.chooseDefinition(c))
     return;
   const ClassTree *tree = definitionOf(c);
   Symbol *s = is_type ? nullptr : u.findEnumerator(c, id);
   if (!s && tree && tree->inner)
     s = tree->inner->find(id);
-  while (s && s->is_hidden)
-    s = s->prev;
+  for (; s && (s->is_hidden || s->order > order); s = s->prev)
+    u.decls.num_unfinished += s->order > order;
   if (is_type)
     for (; s; s = s->prev) {
       if (s->kind != SymbolKind::Using) {
@@ -556,7 +580,7 @@ static bool isInstanceMember(const Decl &d) {
 Lookup::Place Lookup::placeOf(const Cx &cx, Class &c, const Identifier *id, bool is_type, SourceLoc loc, bool has_args,
                               bool *skips_others) {
   SmallVector<Place> found;
-  search(c, id, is_type, found, nullptr, skips_others);
+  search(c, id, is_type, found, nullptr, skips_others, id == id_ctor ? ~0u : visibleOrder(cx, c));
   if (found.size() > 1) {
     // One of a class hides those of its bases. The way to one of a base that is not virtual does not lead past it.
     const SmallVector<Place> all = found;

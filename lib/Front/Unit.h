@@ -709,6 +709,12 @@ struct Lookup : Part {
   };
   // Whether `base` is a virtual base of `c`, also an indirect one.
   static bool hasVirtualBase(const Record &c, const Record &base);
+  // Returns the largest Symbol::order that a lookup in `c` finds. While the type of a member is computed, the members
+  // behind it are not declared yet, except for the bodies of member functions:
+  //   template <class T> struct S { using A = decltype(has_value<S>(0)); static const int value = 1; };
+  uint32_t visibleOrder(const Cx &cx, const Class &c);
+  // Whether the code is in the class `c`, also in a member class or in the body of a function.
+  static bool isIn(const Cx &cx, const Class &c);
   // Finds the class that has a member of the name. The result has no owner if there is none or after an error.
   // `has_args`: template arguments follow the name, so instances of one template in several bases are not ambiguous but
   // name the template.
@@ -720,7 +726,7 @@ private:
   bool selectConversions(const Cx &cx, const NameTree &n, Found &found);
   Decl *create(const Cx &cx, Symbol &s, const Env *env, DeclScope *scope);
   void search(Class &c, const Identifier *id, bool is_type, SmallVector<Place> &found,
-              const Class *virtual_base = nullptr, bool *skips_others = nullptr);
+              const Class *virtual_base = nullptr, bool *skips_others = nullptr, uint32_t order = ~0u);
   void addImport(const Cx &cx, Symbol &s, Class *in, Found &out);
 };
 
@@ -815,9 +821,12 @@ struct Declarations : Part {
   uint32_t num_completing = 0;
   // The member aliases and functions whose types are being computed.
   uint32_t num_typing_members = 0;
-  // How often something needed a class or a deduced return type that is not complete yet. What failed for that reason
-  // can succeed later.
+  // How often something needed a class or a deduced return type that is not complete yet, or a member that is not
+  // declared yet. What failed for that reason can succeed later.
   uint32_t num_unfinished = 0;
+  // Whether the type of a member is being computed before something has completed the class. The class is incomplete
+  // then, as the members behind that one may need the type.
+  bool isTypingMember(const Class &c);
   // Completes the class unless the type of a member is being computed, as the rest of the class may need that type.
   void completeUnlessTyping(Class &c);
   bool complete(EnumDecl &e);
@@ -1628,7 +1637,8 @@ public:
     bool operator==(const ComparedTags &) const = default;
   };
   OwnedVec<ComparedTags> compared_tags;
-  // Fields and using-declarations that are being created, to detect a cycle.
+  // Members whose types are being computed, and using-declarations that are being created. Detects a cycle,
+  // and hides the members behind them, see Lookup::visibleOrder().
   struct MemberInProgress {
     const Class *parent;
     const Symbol *symbol;

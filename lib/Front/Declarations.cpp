@@ -1150,6 +1150,27 @@ bool Declarations::update(Fn &f) {
 // Types of declarations
 //===----------------------------------------------------------------------===//
 
+namespace {
+// Enters a member in Unit::members_in_progress while its type in the class is computed: a definition outside of the
+// class sees all members. `parent`: null if it is no member, or an instance of a member template, which also sees them.
+class TypingMember {
+  Unit &u;
+  const bool is_member;
+
+public:
+  TypingMember(Unit &u, const Class *parent, const Symbol *symbol) : u(u), is_member(parent && symbol) {
+    if (is_member)
+      u.members_in_progress.push({parent, symbol});
+  }
+  ~TypingMember() {
+    if (is_member)
+      u.members_in_progress.pop();
+  }
+  TypingMember(const TypingMember &) = delete;
+  TypingMember &operator=(const TypingMember &) = delete;
+};
+} // namespace
+
 bool Declarations::typed(Fn &f) {
   if (f.typed == State::Known || !f.tree)
     return f.typed = State::Known, true;
@@ -1179,9 +1200,13 @@ bool Declarations::typed(Fn &f) {
   std::vector<Variable *> params;
   std::vector<PackDecl *> packs;
   const Restore typing(num_typing_members, num_typing_members + (f.parent != nullptr));
-  QualType type = u.options.lang.isCXX()
-                      ? u.type_trees.ofFunction(cx, *t.type, *f.frame, /*is_declaration=*/true, params, packs)
-                      : typeInC(cx, t, *f.frame, params);
+  QualType type;
+  {
+    const TypingMember in_progress(u, f.instance && f.instance->from ? nullptr : cls, t.symbol);
+    type = u.options.lang.isCXX()
+               ? u.type_trees.ofFunction(cx, *t.type, *f.frame, /*is_declaration=*/true, params, packs)
+               : typeInC(cx, t, *f.frame, params);
+  }
   if (type && t.converted()) {
     const QualType result = u.type_trees.of(cx, *t.converted());
     if (result && (result->isArray() || result->isFunction()))
@@ -1270,7 +1295,11 @@ bool Declarations::typed(Var &v, bool is_quiet) {
   auto fail = [&] { return v.typed = State::Failed, false; };
   if (!u.templates.checkDepth(cx, v.loc))
     return fail();
-  QualType type = u.type_trees.of(cx, *t.type);
+  QualType type;
+  {
+    const TypingMember in_progress(u, v.instance ? nullptr : Templates::classAround(v.scope), t.symbol);
+    type = u.type_trees.of(cx, *t.type);
+  }
   Attributes attrs;
   if (type)
     u.type_trees.attributesOf(cx, t.attributes(), attrs), type = u.type_trees.applyAttributes(cx, type, attrs, v.loc);
@@ -1423,6 +1452,7 @@ bool Declarations::typed(Alias &a) {
   Errors quiet(u);
   const Class *const around = Templates::classAround(a.scope);
   const Restore typing(num_typing_members, num_typing_members + (around != nullptr));
+  const TypingMember in_progress(u, around, t.symbol);
   Cx cx = contextIn(u, t, a.env, nullptr, around && around->made_by_guide ? quiet : u.loud);
   // One in a function that needs no frame: its statement checks the access, which the parser cannot yet.
   cx.ignores_access |= !a.env && t.symbol && t.symbol->scope && t.symbol->scope->kind == Scope::Block;
@@ -2106,9 +2136,16 @@ void Declarations::completeLookedInto(const Class &c, const ClassTree &definitio
   }
 }
 
+bool Declarations::isTypingMember(const Class &c) {
+  return c.completed == State::Unknown &&
+         std::ranges::any_of(u.members_in_progress, [&](const auto &m) { return m.parent == &c; });
+}
+
 bool Declarations::complete(Class &c) {
   if (c.is_complete || c.completed == State::Known || !c.tree)
     return c.is_complete;
+  if (isTypingMember(c))
+    return ++num_unfinished, false;
   // As where every class is completed at its definition, before anything can ask for the specialization. Not within the
   // completion of a class, as one of the arguments can have a member of it:
   //   struct A { Ptr<B> b; };   struct B { A a; };
@@ -2632,15 +2669,6 @@ void Declarations::checkPattern(ClassTree &t) {
   }
 }
 
-// Whether the type of a member is being found: members behind it, as a static_assert, may need that type.
-static bool isTypingMember(const Class &c) {
-  return c.completed == State::Unknown && std::ranges::any_of(c.slots, [](const Decl *d) {
-           return d && ((d->kind == DeclKind::Typedef && as<Alias>(d)->typed == State::InProgress) ||
-                        (d->kind == DeclKind::Variable && as<Var>(d)->typed == State::InProgress) ||
-                        (d->kind == DeclKind::Function && as<Fn>(d)->typed == State::InProgress));
-         });
-}
-
 void Declarations::completeUnlessTyping(Class &c) {
   if (!isTypingMember(c))
     complete(c);
@@ -2765,8 +2793,14 @@ bool Declarations::isNoexcept(const Function &function) {
   scratch.state.function = &f;
   const Cx cx = contextOf(f, t, f.env, frameFor(f, *t), scratch.state, u.loud).unevaluated();
   const ExprTree &condition = *t->type->function->noexcept_value;
+  const uint32_t before = num_unfinished;
   const std::optional<bool> value =
       Expressions::isDependent(cx, condition.mask) ? std::optional(false) : u.exprs.noexceptValue(cx, condition);
+  // While the type of an earlier member is computed, the condition may not find the members behind it.
+  if (value && num_unfinished != before) {
+    f.exception_known = State::Unknown, f.is_exception_known = false;
+    return *value;
+  }
   f.exception_known = value ? State::Known : State::Failed;
   if (value && *value)
     f.type = u.types.method(f.type, f.type->method_quals, f.type->ref_qualifier, true);

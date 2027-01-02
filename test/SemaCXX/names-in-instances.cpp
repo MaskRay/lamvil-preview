@@ -218,3 +218,59 @@ template <class T> struct Has<T, decltype(void(sizeof(typename T::later)))> { st
 template <class T> struct Asks { using array = int[Has<Asks>::value + 1]; using later = int; };
 static_assert(sizeof(Asks<int>::array) == sizeof(int));
 } // namespace members_behind
+
+// While the type of a member is computed, a template that it uses does not find the members behind it.
+namespace later_members {
+template <class T> auto has_value(int) -> decltype(T::value, 1L);
+template <class T> char has_value(...);
+template <class T> auto has_field(int) -> decltype(T().field, 1L);
+template <class T> char has_field(...);
+template <class T> auto has_class(int) -> decltype(typename T::Inner(), 1L);
+template <class T> char has_class(...);
+template <class T> auto call(int) -> decltype(T::overloaded(0));
+template <class T> struct S {
+  template <class U = S> static auto own(int) -> decltype(U::value, 1L);
+  template <class U = S> static char own(...);
+  static char overloaded(...);
+  using Value = decltype(has_value<S>(0));
+  using Field = decltype(has_field<S>(0));
+  using Class = decltype(has_class<S>(0));
+  using Own = decltype(own(0));
+  using Call = decltype(call<S>(0));
+  static decltype(has_value<S>(0)) variable;
+  static decltype(has_value<S>(0)) function();
+  char array[sizeof(has_value<S>(0))];
+  // The body sees all members, also after the declaration did not find them.
+  static constexpr int body(char (*)[sizeof(has_value<S>(0))]) { return sizeof(has_value<S>(0)); }
+  // Nor does the exception specification keep what it finds too early.
+  static char specified() noexcept(sizeof(has_value<S>(0)) == sizeof(long));
+  using Specified = decltype(specified());
+  static const int value = 1;
+  int field;
+  struct Inner {};
+  static long overloaded(int);
+  using Behind = decltype(has_value<S>(0));
+};
+static_assert(sizeof(S<int>::Value) == 1 && sizeof(S<int>::Field) == 1 && sizeof(S<int>::Class) == 1, "");
+static_assert(sizeof(S<int>::Own) == 1 && sizeof(S<int>::Call) == 1 && sizeof(S<int>::variable) == 1, "");
+static_assert(sizeof(S<int>::function()) == 1 && sizeof(S<int>::array) == 1, "");
+static_assert(S<int>::body(nullptr) == sizeof(long), "");
+// To find no member does not complete the class within one of its fields. Access through an object needs the complete
+// class outside of it.
+template <class T> struct Fields {
+  char absent[sizeof(has_value<Fields>(0))];
+  int field;
+  char behind[sizeof(has_field<Fields>(0))];
+  decltype(((Fields *)nullptr)->field) inside;
+};
+static_assert(sizeof(Fields<int>::absent) == 1 && sizeof(Fields<int>::behind) == 1, "");
+static_assert(sizeof(Fields<int>::inside) == sizeof(int), "");
+// clang evaluates it where Specified needs the type, and keeps the result.
+#ifdef __lamvil__
+static_assert(noexcept(S<int>::specified()), "");
+#endif
+// A definition outside of the class sees all of it.
+template <class T> struct Outside { static char array[]; int field; };
+template <class T> char Outside<T>::array[sizeof(Outside<T>)];
+static_assert(sizeof(Outside<int>::array) == sizeof(int), "");
+} // namespace later_members
