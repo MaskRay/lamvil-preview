@@ -70,6 +70,10 @@ static_assert(HasFma<double, double> && HasFma<V<float, 4>, V<float, 4>>);
 static_assert(!HasFma<int, int> && !HasFma<V<float, 4>, float> && !HasFma<double, float>);
 static_assert(__is_same(decltype(__builtin_elementwise_fma(1.f, 2.f, 3.f)), float));
 
+template <class T> [[gnu::noinline]] void printMinMax(T a, T b) {
+  printf("%lld %lld\n", (long long)__builtin_elementwise_min(a, b), (long long)__builtin_elementwise_max(a, b));
+}
+
 int narrow(unsigned x) {
   unsigned char c{x};
   switch (x) {
@@ -119,6 +123,8 @@ struct Virtual : virtual Bits {
 };
 
 int main() {
+  printMinMax<signed char>(-3, 5), printMinMax<unsigned char>(-3, 5), printMinMax<long>(-3, 5);
+  printMinMax<__int128>(-3, 5), printMinMax<unsigned __int128>(-3, 5);
   V<short, 8> a, b;
   int first = 0;
   for (int i = 0; i < 8; ++i)

@@ -286,9 +286,11 @@ OpId FunctionLowering::elementwiseBuiltin(const Node &n, std::span<const NodeId>
     case Builtin::elementwise_sqrt:
       return intrinsic(Intrinsic::Sqrt, element, {x});
     case Builtin::elementwise_max:
-      return intrinsic(is_float ? Intrinsic::MaxNum : is_signed ? Intrinsic::SMax : Intrinsic::UMax, element, {x, y});
+      return is_float ? intrinsic(Intrinsic::MaxNum, element, {x, y})
+                      : select(compare(is_signed ? Pred::SGT : Pred::UGT, x, y), x, y);
     case Builtin::elementwise_min:
-      return intrinsic(is_float ? Intrinsic::MinNum : is_signed ? Intrinsic::SMin : Intrinsic::UMin, element, {x, y});
+      return is_float ? intrinsic(Intrinsic::MinNum, element, {x, y})
+                      : select(compare(is_signed ? Pred::SLT : Pred::ULT, x, y), x, y);
     default: {
       const bool is_add = id == Builtin::elementwise_add_sat;
       const Intrinsic kind = is_add      ? is_signed ? Intrinsic::SAddOverflow : Intrinsic::UAddOverflow

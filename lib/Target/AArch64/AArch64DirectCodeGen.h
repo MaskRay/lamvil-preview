@@ -67,7 +67,7 @@ private:
   void call(Reg callee, uint32_t symbol, bool is_notrack) override;
   void compileIntrinsic(OpId op, const CallInfo &info, std::span<const OpId> args) override;
   void compileOverflow(OpId op, Intrinsic kind, std::span<const OpId> args);
-  void compileMinMax(OpId op, Intrinsic kind, std::span<const OpId> args);
+  void compileAbs(OpId op, OpId v);
   void compileBitCount(OpId op, Intrinsic kind, OpId v);
   void compileFunnelShift(OpId op, bool is_left, std::span<const OpId> args);
   void compileFPClass(OpId op, OpId v, unsigned mask);

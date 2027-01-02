@@ -178,7 +178,7 @@ private:
   bool selectByLane(OpId op, uint32_t word, OpId sum, OpId a, OpId b);
 
   void selectIntrinsic(OpId op, const CallInfo &call, std::span<const OpId> args) override;
-  void selectMinMax(OpId op, Intrinsic kind, std::span<const OpId> args);
+  void selectAbs(OpId op, OpId v);
   void selectBitCount(OpId op, Intrinsic kind, OpId v);
   void selectFunnelShift(OpId op, bool is_left, std::span<const OpId> args);
   void selectFPClass(OpId op, OpId v, unsigned mask);

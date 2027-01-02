@@ -1112,27 +1112,14 @@ void AArch64InstructionSelector::selectSelect(OpId op) {
 // Intrinsics
 //===----------------------------------------------------------------------===//
 
-void AArch64InstructionSelector::selectMinMax(OpId op, Intrinsic kind, std::span<const OpId> args) {
+void AArch64InstructionSelector::selectAbs(OpId op, OpId v) {
   const PartTy ty = scalarTy(op);
   if (failed())
     return;
-  const bool is_signed = kind != Intrinsic::UMin && kind != Intrinsic::UMax, is64 = ty.is64();
-  const unsigned bits = is64 ? 64 : 32;
-  const MReg a = extend(args[0], is_signed, bits);
-  if (kind == Intrinsic::Abs) {
-    compareInt(a, 0, is64, Pred::SGE);
-    return emit(wide(MOpcode::CSNEGWr, is64), {definition(result(op)), use(a), use(a), imm(int(CC::PL))});
-  }
-  const MReg b = extend(args[1], is_signed, bits);
-  if (std::optional<int64_t> c = constant(args[1], is_signed); c && isArithmeticImm(*c))
-    emit(wide(MOpcode::CMPWri, is64), {use(a), imm(*c)});
-  else
-    emit(wide(MOpcode::CMPWrs, is64), {use(a), use(b), imm(0)});
-  const CC cc = kind == Intrinsic::SMin   ? CC::LT
-                : kind == Intrinsic::UMin ? CC::LO
-                : kind == Intrinsic::UMax ? CC::HI
-                                          : CC::GT;
-  emit(wide(MOpcode::CSELWr, is64), {definition(result(op)), use(a), use(b), imm(int(cc))});
+  const bool is64 = ty.is64();
+  const MReg a = extend(v, /*is_signed=*/true, is64 ? 64 : 32);
+  compareInt(a, 0, is64, Pred::SGE);
+  emit(wide(MOpcode::CSNEGWr, is64), {definition(result(op)), use(a), use(a), imm(int(CC::PL))});
 }
 
 void AArch64InstructionSelector::selectBitCount(OpId op, Intrinsic kind, OpId v) {
@@ -1396,12 +1383,8 @@ void AArch64InstructionSelector::selectIntrinsic(OpId op, const CallInfo &call, 
       setCC(result(op, 1), c);
     return;
   }
-  case Intrinsic::SMin:
-  case Intrinsic::SMax:
-  case Intrinsic::UMin:
-  case Intrinsic::UMax:
   case Intrinsic::Abs:
-    return selectMinMax(op, call.kind, args);
+    return selectAbs(op, args[0]);
   case Intrinsic::Ctlz:
   case Intrinsic::Cttz:
   case Intrinsic::Ctpop:

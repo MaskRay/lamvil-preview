@@ -1501,22 +1501,6 @@ OpId X86InstructionSelector::matchAbs(OpId op) {
   return is_abs ? x : OpId::None;
 }
 
-void X86InstructionSelector::selectMinMax(OpId op, Intrinsic kind, std::span<const OpId> args) {
-  PartTy ty = scalarTy(op);
-  if (failed())
-    return;
-  bool is_signed = kind != Intrinsic::UMin && kind != Intrinsic::UMax, is64 = ty.is64();
-  unsigned bits = is64 ? 64 : 32;
-  MReg l = extend(args[0], is_signed, bits);
-  RegClass c = classOf(l);
-  if (kind == Intrinsic::Abs)
-    return selectAbs(op, l);
-  MReg r = extend(args[1], is_signed, bits);
-  CC cc = kind == Intrinsic::SMin ? CC::L : kind == Intrinsic::UMin ? CC::B : kind == Intrinsic::UMax ? CC::A : CC::G;
-  emit(alu(AluOp::CMP, RR, bits / 8), {use(l), use(r)});
-  define(op, make(c, at(MOpcode::CMOV32rr, is64), {use(r), use(l), imm(uint8_t(cc))}));
-}
-
 InstructionSelector::Cond X86InstructionSelector::selectOverflow(OpId op) {
   Intrinsic kind = m.calls[(*f)[op].extra].kind;
   OpId l = f->operand(op, 0), r = f->operand(op, 1);
@@ -1956,12 +1940,12 @@ void X86InstructionSelector::selectIntrinsic(OpId op, const CallInfo &call, std:
       setCC(result(op, 1), c);
     return;
   }
-  case Intrinsic::SMin:
-  case Intrinsic::SMax:
-  case Intrinsic::UMin:
-  case Intrinsic::UMax:
-  case Intrinsic::Abs:
-    return selectMinMax(op, call.kind, args);
+  case Intrinsic::Abs: {
+    const PartTy ty = scalarTy(op);
+    if (!failed())
+      selectAbs(op, extend(args[0], /*is_signed=*/true, ty.is64() ? 64 : 32));
+    return;
+  }
   case Intrinsic::Ctlz:
   case Intrinsic::Cttz:
     return selectBitCount(op, call.kind == Intrinsic::Ctlz, args);

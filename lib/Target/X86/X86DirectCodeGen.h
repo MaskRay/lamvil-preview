@@ -84,7 +84,7 @@ private:
   void copyByVal(const Addr &dst, OpId v, uint64_t size) override;
   void compileIntrinsic(OpId op, const CallInfo &info, std::span<const OpId> args) override;
   void compileOverflow(OpId op, Intrinsic kind, std::span<const OpId> args);
-  void compileMinMax(OpId op, Intrinsic kind, std::span<const OpId> args);
+  void compileAbs(OpId op, OpId v);
   void minMax(Reg l, Reg r, CC keep);
   void compileBitCount(OpId op, bool is_leading, OpId v);
   void compilePopCount(OpId op, OpId v);

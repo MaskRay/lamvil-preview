@@ -848,24 +848,14 @@ void X86DirectCodeGen::minMax(Reg l, Reg r, CC keep) {
   e.cmov(lamvil::invert(keep), 8, l, r);
 }
 
-void X86DirectCodeGen::compileMinMax(OpId op, Intrinsic kind, std::span<const OpId> args) {
-  PartTy ty = scalarTy(op);
+void X86DirectCodeGen::compileAbs(OpId op, OpId v) {
+  const PartTy ty = scalarTy(op);
   if (failed())
     return;
-  bool is_signed = kind != Intrinsic::UMin && kind != Intrinsic::UMax;
-  RegLock l = useExt(args[0], ty, is_signed, hint(op)), r;
-  if (kind == Intrinsic::Abs) {
-    r = allocGP();
-    move(r, l);
-    e.inst(x86::NEG, 8, r);
-  } else {
-    r = useExt(args[1], ty, is_signed);
-  }
-  minMax(l, r,
-         kind == Intrinsic::SMin   ? CC::L
-         : kind == Intrinsic::UMin ? CC::B
-         : kind == Intrinsic::UMax ? CC::A
-                                   : CC::G);
+  RegLock l = useExt(v, ty, /*is_signed=*/true, hint(op)), r = allocGP();
+  move(r, l);
+  e.inst(x86::NEG, 8, r);
+  minMax(l, r, CC::G);
   define(op, std::move(l));
 }
 
@@ -1464,12 +1454,8 @@ void X86DirectCodeGen::compileIntrinsic(OpId op, const CallInfo &call, std::span
   case Intrinsic::SMulOverflow:
   case Intrinsic::UMulOverflow:
     return compileOverflow(op, call.kind, args);
-  case Intrinsic::SMin:
-  case Intrinsic::SMax:
-  case Intrinsic::UMin:
-  case Intrinsic::UMax:
   case Intrinsic::Abs:
-    return compileMinMax(op, call.kind, args);
+    return compileAbs(op, args[0]);
   case Intrinsic::Ctlz:
   case Intrinsic::Cttz:
     return compileBitCount(op, call.kind == Intrinsic::Ctlz, args[0]);

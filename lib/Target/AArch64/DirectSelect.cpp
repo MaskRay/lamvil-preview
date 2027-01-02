@@ -475,29 +475,16 @@ void AArch64DirectCodeGen::compileDynamicAlloca(OpId op) {
 // Intrinsics
 //===----------------------------------------------------------------------===//
 
-void AArch64DirectCodeGen::compileMinMax(OpId op, Intrinsic kind, std::span<const OpId> args) {
+void AArch64DirectCodeGen::compileAbs(OpId op, OpId v) {
   const PartTy ty = scalarTy(op);
   if (failed())
     return;
-  const bool is_signed = kind != Intrinsic::UMin && kind != Intrinsic::UMax, is64 = ty.is64();
-  const RegLock a = use(args[0]);
-  widen(a, ty, is_signed);
-  RegLock d;
-  if (kind == Intrinsic::Abs) {
-    d = allocGP(hint(op));
-    e.instImm(SUBS, is64, XZR, a, 0);
-    e.word(0x5a800400 | uint32_t(is64) << 31 | a << 16 | uint32_t(CC::PL) << 12 | a << 5 | d); // csneg
-  } else {
-    const RegLock b = use(args[1]);
-    widen(b, ty, is_signed);
-    d = allocGP(hint(op));
-    e.inst(SUBS, is64, XZR, a, b);
-    e.select(CSEL, is64, d, a, b,
-             uint8_t(kind == Intrinsic::SMin   ? CC::LT
-                     : kind == Intrinsic::UMin ? CC::LO
-                     : kind == Intrinsic::UMax ? CC::HI
-                                               : CC::GT));
-  }
+  const bool is64 = ty.is64();
+  const RegLock a = use(v);
+  widen(a, ty, /*is_signed=*/true);
+  RegLock d = allocGP(hint(op));
+  e.instImm(SUBS, is64, XZR, a, 0);
+  e.word(0x5a800400 | uint32_t(is64) << 31 | a << 16 | uint32_t(CC::PL) << 12 | a << 5 | d); // csneg
   define(op, std::move(d), ty.bits == 32);
 }
 
@@ -961,12 +948,8 @@ void AArch64DirectCodeGen::compileIntrinsic(OpId op, const CallInfo &call, std::
   case Intrinsic::SMulOverflow:
   case Intrinsic::UMulOverflow:
     return compileOverflow(op, call.kind, args);
-  case Intrinsic::SMin:
-  case Intrinsic::SMax:
-  case Intrinsic::UMin:
-  case Intrinsic::UMax:
   case Intrinsic::Abs:
-    return compileMinMax(op, call.kind, args);
+    return compileAbs(op, args[0]);
   case Intrinsic::Ctlz:
   case Intrinsic::Cttz:
   case Intrinsic::Ctpop:

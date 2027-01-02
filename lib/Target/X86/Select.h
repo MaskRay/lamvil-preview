@@ -165,7 +165,6 @@ private:
   void selectIntrinsic(OpId op, const CallInfo &call, std::span<const OpId> args) override;
   void selectAbs(OpId op, MReg x);
   OpId matchAbs(OpId op);
-  void selectMinMax(OpId op, Intrinsic kind, std::span<const OpId> args);
   bool selectHighestBit(OpId op, PartTy ty);
   void selectBitCount(OpId op, bool is_leading, std::span<const OpId> args);
   void selectPopCount(OpId op, OpId v);
