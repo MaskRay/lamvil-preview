@@ -122,6 +122,17 @@ void FunctionLowering::connectBlocks() {
       }
     }
   }
+  // The slots of a coroutine need a block of their own.
+  if (frame)
+    return;
+  // Most blocks end in a branch to a block without another predecessor.
+  for (uint32_t i = 0; i != f.numBlocks(); ++i)
+    for (const BlockId b = BlockId(i); f.first(b) != OpId::None && f[f.last(b)].opc == Opcode::Br;) {
+      const BlockId s = f.succs(b)[0];
+      if (s == b || f.numPreds(s) != 1 || f[f.first(s)].opc == Opcode::Phi)
+        break;
+      f.mergeSuccessor(b);
+    }
 }
 
 //===----------------------------------------------------------------------===//
