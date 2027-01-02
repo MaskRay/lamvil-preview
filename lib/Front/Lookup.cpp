@@ -501,7 +501,7 @@ uint32_t Lookup::visibleOrder(const Cx &cx, const Class &c) {
   uint32_t order = ~0u;
   for (const Unit::MemberInProgress &m : u.members_in_progress)
     if (m.parent == &c)
-      order = std::min(order, m.symbol->order);
+      order = std::min(order, m.symbol->order - 1);
   if (order == ~0u)
     return order;
   bool is_body = false;

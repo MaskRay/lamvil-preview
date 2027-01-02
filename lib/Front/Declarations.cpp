@@ -2449,6 +2449,10 @@ bool Declarations::complete(EnumDecl &e) {
       value = k->value->mask & HasError ? value : 0;
     } else if (k->value) {
       const SourceLoc at = cx.loc(k->value->extent);
+      // The definition of a scoped enumeration is only instantiated when something needs it, and sees all members. So
+      // does a definition outside of the class.
+      const bool is_in_class = !e.is_scoped && !t->qualified();
+      const TypingMember in_progress(u, is_in_class ? Templates::classAround(e.scope) : nullptr, k->symbol);
       const NodeId whole = u.exprs.check(cx, *k->value);
       const QualType from = whole == Bad ? QualType() : cx.typeOf(whole);
       NodeId n = whole;

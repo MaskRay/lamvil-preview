@@ -709,8 +709,9 @@ struct Lookup : Part {
   };
   // Whether `base` is a virtual base of `c`, also an indirect one.
   static bool hasVirtualBase(const Record &c, const Record &base);
-  // Returns the largest Symbol::order that a lookup in `c` finds. While the type of a member is computed, the members
-  // behind it are not declared yet, except for the bodies of member functions:
+  // Returns the largest Symbol::order that a lookup in `c` finds. While the type of a member or the value of an
+  // enumerator is computed, it and the members behind it are not declared yet, except for the bodies of member
+  // functions:
   //   template <class T> struct S { using A = decltype(has_value<S>(0)); static const int value = 1; };
   uint32_t visibleOrder(const Cx &cx, const Class &c);
   // Whether the code is in the class `c`, also in a member class or in the body of a function.
@@ -1637,7 +1638,7 @@ public:
     bool operator==(const ComparedTags &) const = default;
   };
   OwnedVec<ComparedTags> compared_tags;
-  // Members whose types are being computed, and using-declarations that are being created. Detects a cycle,
+  // Members whose types or values are being computed, and using-declarations that are being created. Detects a cycle,
   // and hides the members behind them, see Lookup::visibleOrder().
   struct MemberInProgress {
     const Class *parent;

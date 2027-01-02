@@ -273,4 +273,17 @@ static_assert(noexcept(S<int>::specified()), "");
 template <class T> struct Outside { static char array[]; int field; };
 template <class T> char Outside<T>::array[sizeof(Outside<T>)];
 static_assert(sizeof(Outside<int>::array) == sizeof(int), "");
+template <class T> struct InOneEnum {
+  enum { before = sizeof(has_value<InOneEnum>(0)), value = sizeof(has_value<InOneEnum>(0)), behind = sizeof(has_value<InOneEnum>(0)) };
+};
+static_assert(InOneEnum<int>::before == 1 && InOneEnum<int>::value == 1 && InOneEnum<int>::behind == sizeof(long), "");
+template <class T> struct InSeveralEnums {
+  enum { before = sizeof(has_value<InSeveralEnums>(0)) };
+  // Only instantiated when something needs it.
+  enum class Scoped { enumerator = sizeof(has_value<InSeveralEnums>(0)) };
+  enum { value };
+  enum { behind = sizeof(has_value<InSeveralEnums>(0)) };
+};
+static_assert(InSeveralEnums<int>::before == 1 && InSeveralEnums<int>::behind == sizeof(long), "");
+static_assert(int(InSeveralEnums<int>::Scoped::enumerator) == sizeof(long), "");
 } // namespace later_members
