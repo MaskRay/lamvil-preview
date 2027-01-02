@@ -433,3 +433,18 @@ int calls(S s) {
   return braces.m(a, b);
 }
 } // namespace lists
+
+// Behind a member template, "<" begins its arguments. clang reports what follows, too.
+#ifdef __lamvil__
+namespace member_templates {
+struct A { template <class T> void f(); };
+struct B { int f; B &self(); };
+bool calls(A a, A *p, B b) {
+  a.f<A(); // expected-error {{expected '>'}}
+  p->f<1; // expected-error {{expected '>'}}
+  return b.f < A(); // expected-error {{invalid operands to binary expression}}
+}
+bool compares(B b, int i) { return b.f < i && b.self().f < i; }
+bool comparesResult(B b) { return [&] { return b; }().f < 1; }
+} // namespace member_templates
+#endif

@@ -577,6 +577,31 @@ bool Parser::hasLogicalOperator(const Token *p, const Token *end) const {
   return false;
 }
 
+// Whether it has a lambda or a statement expression, which cannot be analyzed twice.
+static bool hasStatements(const ExprTree &tree) {
+  bool has_any = false;
+  NameWalker walker;
+  walker.name = [](const NameTree &) {};
+  walker.expression = [&](const ExprTree &e) {
+    return !(has_any |= e.kind == ExprKind::Lambda || e.kind == ExprKind::Statement);
+  };
+  walker.walk(&tree);
+  return has_any;
+}
+
+Symbol *Parser::knownMember(const ExprTree &object, const Identifier *name) {
+  if (hasStatements(object))
+    return nullptr;
+  TypeTree type;
+  type.kind = TypeTreeKind::Decltype, type.value = const_cast<ExprTree *>(&object);
+  type.mask = object.mask, type.extent = object.extent;
+  QualType of = knownType(type);
+  while (of && (of->isReference() || of->isPointer()))
+    of = of.element();
+  Class *const c = of ? u.type_trees.classOf(of) : nullptr;
+  return c ? findInClass(*c, name, Want::Any) : nullptr;
+}
+
 bool Parser::mayBeginArgs(const ExprTree &object, bool is_arrow, NameTree &n) {
   if (!u.member_templates.contains(n.id) &&
       !(object.mask && namesTemplate(lookup(n.id, Want::Type), /*only_types=*/true)))
@@ -589,14 +614,7 @@ bool Parser::mayBeginArgs(const ExprTree &object, bool is_arrow, NameTree &n) {
     is_ambiguous = p->is(Tok::Comma);
   if (!is_ambiguous)
     return true;
-  bool has_lambda = false;
-  NameWalker walker;
-  walker.name = [](const NameTree &) {};
-  walker.expression = [&](const ExprTree &e) {
-    return !(has_lambda |= e.kind == ExprKind::Lambda || e.kind == ExprKind::Statement);
-  };
-  walker.walk(&object);
-  if (has_lambda)
+  if (hasStatements(object))
     return !is_logical;
   // Only what is no template has a type without arguments. Functions can have templates next to them.
   ExprTree *const member = exprTree(ExprKind::Member, t, t, const_cast<ExprTree *>(&object));
@@ -605,13 +623,8 @@ bool Parser::mayBeginArgs(const ExprTree &object, bool is_arrow, NameTree &n) {
   type.kind = TypeTreeKind::Decltype, type.value = member, type.mask = object.mask, type.extent = member->extent;
   if (const QualType known = knownType(type))
     return known->isFunction();
-  type.value = const_cast<ExprTree *>(&object);
-  QualType of = knownType(type);
-  while (of && (of->isReference() || of->isPointer()))
-    of = of.element();
-  if (Class *const c = of ? u.type_trees.classOf(of) : nullptr)
-    if (Symbol *const s = findInClass(*c, n.id, Want::Any))
-      return namesTemplate(s);
+  if (Symbol *const s = knownMember(object, n.id))
+    return namesTemplate(s);
   return !is_logical || namesTemplate(lookup(n.id, Want::Any));
 }
 
@@ -679,10 +692,19 @@ NameTree *Parser::parseMemberName(const ExprTree &object, bool is_arrow) {
       if (!parseTemplateArgs(*n))
         return nullptr;
     } else if (mayBeginArgs(object, is_arrow, *n)) {
-      Trial trial(*this);
-      NameTree probe = *n;
-      if (parseTemplateArgs(probe) && !at(Tok::Identifier) && !at(Tok::Number) && !at(Tok::ColonColon) && trial.keep())
-        *n = probe;
+      bool has_args;
+      {
+        Trial trial(*this);
+        NameTree probe = *n;
+        has_args = parseTemplateArgs(probe) && !at(Tok::Identifier) && !at(Tok::Number) && !at(Tok::ColonColon) &&
+                   trial.keep();
+        if (has_args)
+          *n = probe;
+      }
+      // [temp.names]: a.f<X(); is no comparison if f is a template.
+      if (Symbol *const s = has_args || trial_depth ? nullptr : knownMember(object, n->id);
+          s && namesTemplate(s) && !parseTemplateArgs(*n))
+        return nullptr;
     }
   }
   n->extent = extent(first, word);

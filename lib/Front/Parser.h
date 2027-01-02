@@ -533,6 +533,8 @@ private:
   NameTree *parseMemberName(const ExprTree &object, bool is_arrow);
   // Between `p` and `end`, outside of brackets.
   bool hasLogicalOperator(const Token *p, const Token *end) const;
+  // The member of the class of `object`, or null if its type is not known yet or `object` has a lambda.
+  Symbol *knownMember(const ExprTree &object, const Identifier *name);
   // For "<" at t behind the member `n`: whether it can begin the arguments of a template.
   bool mayBeginArgs(const ExprTree &object, bool is_arrow, NameTree &n);
   bool isUndeclared(const NameTree &n);
