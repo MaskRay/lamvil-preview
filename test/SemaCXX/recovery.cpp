@@ -405,4 +405,14 @@ int variables(int n) {
   return simple + of_template.size() + *pointer + initialized;
 }
 } // namespace qualified
+namespace constants {
+constexpr int faulty(int i) { return i + nowhere; } // expected-error {{use of undeclared identifier 'nowhere'}}
+constexpr int caller(int i) { return faulty(i); }
+static_assert(caller(1) == 1);
+constexpr int constant = faulty(2);
+int array[faulty(3)];
+enum { enumerator = faulty(4) };
+template <class T> requires (faulty(5) == 5) void constrained(T);
+static_assert(1 == 2); // expected-error {{static assertion failed}}
+} // namespace constants
 #endif

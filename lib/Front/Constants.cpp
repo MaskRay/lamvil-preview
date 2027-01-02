@@ -173,10 +173,13 @@ std::string Constants::evaluationNote() const {
   return interpreter.reason.empty() ? "" : " (" + interpreter.reason + ")";
 }
 
-bool Constants::isUnknown() const { return interpreter.reason == unknown; }
+bool Constants::isUnknown() const {
+  // constexpr int f() { return undeclared; } has an operand without a value.
+  return interpreter.reason == unknown || (interpreter.reason == "a value that is not known" && u.hasErrors());
+}
 
 bool Constants::failTo(const Cx &cx, SourceLoc loc, std::string message) const {
-  if (interpreter.reason == unknown)
+  if (isUnknown())
     return cx.followTo(loc, std::move(message));
   const bool has_notes = !cx.errors->isQuiet() && !cx.failed() && !interpreter.reason.empty();
   cx.failTo(loc, std::move(message));
