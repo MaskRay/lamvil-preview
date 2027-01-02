@@ -336,6 +336,17 @@ ExprTree *Parser::parseClause(bool is_initializer, Constructed constructed) {
   return (is_initializer ? at(Tok::LBrace) : atBracedList()) ? parseBracedList(constructed) : parseAssignment();
 }
 
+// Behind the elements. In f(a b, c), where the list ends too early, the rest becomes an element with an error: how many
+// were meant is not known.
+bool Parser::closeList(SmallVectorImpl<ExprTree *> &list, Tok close) {
+  const bool is_complete = at(close);
+  if (is_failed || !expect(close))
+    return false;
+  if (!is_complete && !u.cursor)
+    list.push_back(invalidTree(t - 1));
+  return true;
+}
+
 // Behind the opening bracket; reads the closing one. `callee`, `constructed`: see OpenCall.
 bool Parser::parseList(SmallVectorImpl<ExprTree *> &out, Tok close, const ExprTree *callee, Constructed constructed) {
   const InBrackets brackets(*this);
@@ -359,7 +370,7 @@ bool Parser::parseList(SmallVectorImpl<ExprTree *> &out, Tok close, const ExprTr
     if (at(close) && close == Tok::RParen)
       return expected("expression"), false;
   }
-  return !is_failed && expect(close);
+  return closeList(out, close);
 }
 
 ExprTree *Parser::parseBracedList(Constructed constructed) {
@@ -436,7 +447,7 @@ ExprTree *Parser::parseBracedList(Constructed constructed) {
     if (!accept(Tok::Comma))
       break;
   }
-  if (is_failed || !expect(Tok::RBrace))
+  if (!closeList(list, Tok::RBrace))
     return nullptr;
   ExprTree *e = exprTree(ExprKind::BracedList, first);
   e->setList(save(list));

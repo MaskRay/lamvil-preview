@@ -416,3 +416,20 @@ template <class T> requires (faulty(5) == 5) void constrained(T);
 static_assert(1 == 2); // expected-error {{static assertion failed}}
 } // namespace constants
 #endif
+
+// In a list without a comma, the number of arguments is not known.
+namespace lists {
+struct S { S(int, int); int m(int, int); int operator()(int, int); };
+int g(int, int, int);
+template <class T> T t(T, T);
+int a, b;
+int calls(S s) {
+  g(a b, a); // expected-error {{expected ')'}}
+  s.m(a 1); // expected-error {{expected ')'}}
+  s(a b); // expected-error {{expected ')'}}
+  t(a b); // expected-error {{expected ')'}}
+  g(a, g(a b), a); // expected-error {{expected ')'}}
+  S braces{a b}; // expected-error {{expected '}'}}
+  return braces.m(a, b);
+}
+} // namespace lists

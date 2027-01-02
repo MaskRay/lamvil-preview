@@ -700,6 +700,7 @@ private:
   ExprTree *parseConstruct(TypeTree *type, const Token *first);
   ExprTree *parseBracedList(Constructed constructed = {});
   ExprTree *parseClause(bool is_initializer = false, Constructed constructed = {});
+  bool closeList(SmallVectorImpl<ExprTree *> &list, Tok close);
   bool parseList(SmallVectorImpl<ExprTree *> &out, Tok close, const ExprTree *callee = nullptr,
                  Constructed constructed = {});
   ExprTree *parseNew(const Token *first, bool is_global);
