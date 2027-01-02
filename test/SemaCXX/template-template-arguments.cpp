@@ -78,3 +78,18 @@ void t() {
   g<A2>(); // expected-error {{no matching function for call to 'g}}
   g<A4>(); // expected-error {{no matching function for call to 'g}}
 }
+// A member of a nested class of the current instantiation.
+template <template <class> class P> struct Apply { using type = P<int>; };
+template <class T> struct Outer {
+  struct Inner {
+    template <class U> using Alias = U *;
+    template <class U> struct Class {};
+    struct Deep { template <class U> using Alias = T; };
+  };
+  using A = typename Apply<Inner::template Alias>::type;
+  using C = typename Apply<Outer::Inner::template Class>::type;
+  using D = typename Apply<Inner::Deep::template Alias>::type;
+};
+Outer<char>::A outer_alias = (int *)nullptr;
+Outer<char>::C outer_class = Outer<char>::Inner::Class<int>();
+Outer<char *>::D outer_deep = (char *)nullptr;

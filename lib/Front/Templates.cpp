@@ -1204,7 +1204,10 @@ bool Templates::argOf(const Cx &cx, const ArgTree &tree, const TemplateParam *p,
     const NameTree *const scope = n.scope();
     const bool is_dependent = (scope && Expressions::isDependent(cx, scope->mask)) ||
                               (n.scope_type() && Expressions::isDependent(cx, n.scope_type()->mask));
-    if (is_dependent && !n.symbol) {
+    // The parser can know the symbol, but not the instance that it is a member of:
+    //   template <class T> struct S { struct Inner { template <class U> using A = U; }; using B = X<Inner::template A>;
+    //   };
+    if (is_dependent && !u.lookup.isBound(cx, n)) {
       const QualType type = scope ? u.type_trees.ofName(cx, *scope) : u.type_trees.of(cx, *n.scope_type());
       if (!type)
         return false;
