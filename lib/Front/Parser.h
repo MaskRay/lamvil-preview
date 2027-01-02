@@ -69,6 +69,7 @@ private:
     Scope *space = nullptr;
     // Of Dependent: the template, if only what a function declares is missing. Its instance decides.
     ClassTree *tree = nullptr;
+    // Of Enum: the instance that the enumeration is a member of, or null.
     Class *cls = nullptr;
     EnumTree *enumeration = nullptr;
   };

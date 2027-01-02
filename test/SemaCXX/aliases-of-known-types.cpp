@@ -46,3 +46,23 @@ template <class T> struct WithBase : T {
   }
 };
 int of_hooks = WithoutBase<int>::f() + WithBase<Hook>().f();
+
+// In a specialization of a member, the members of the class are those of the instance.
+template <class T> struct Identity { using type = T; };
+template <int> struct Number { using type = int; };
+template <class T> struct Special {
+  using Value = T;
+  template <class U> struct Inner { using type = U; };
+  enum { size = sizeof(T) };
+  enum class Scoped { one = 1 };
+  T member;
+  int f();
+};
+template <> int Special<int>::f() {
+  using A = Identity<Value>::type;
+  using B = Identity<Inner<Value>::type>::type;
+  using C = Number<size>::type;
+  using D = Number<int(Scoped::one)>::type;
+  using E = Identity<Special>::type;
+  return sizeof(A) + sizeof(B) + sizeof(C) + sizeof(D) + E().member;
+}

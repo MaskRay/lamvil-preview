@@ -892,6 +892,10 @@ Parser::Found Parser::lookup(const Identifier *id, Want want) {
       if (found.may_be_in_base && here->instance())
         if (const Found known = findInClass(*here->instance(), id, want))
           return {known.symbol, known.in, local_class};
+      // template <> int A<int>::f() { typedef B<Type>::type C; } knows A<int>::Type.
+      if (found && !found.in && here->instance())
+        if (const Found known = findInClass(*here->instance(), id, want))
+          found.symbol = known.symbol, found.in = known.in;
       if (found) {
         if (found.in_two_bases)
           chooseBase({ScopeRef::Tree, nullptr, &c}, id, want, found);
@@ -972,7 +976,7 @@ Parser::Found Parser::lookupIn(const ScopeRef &r, const Identifier *id, Want wan
   }
   case ScopeRef::Enum: {
     EnumTree *e = r.enumeration->definition ? r.enumeration->definition : r.enumeration;
-    return {e->inner ? visible(e->inner->find(id), want) : nullptr};
+    return {e->inner ? visible(e->inner->find(id), want) : nullptr, r.cls};
   }
   default:
     return {};
@@ -1323,6 +1327,7 @@ Parser::ScopeRef Parser::scopeOf(const NameTree &n) {
       of_type();
     if (r.kind == ScopeRef::None)
       r.kind = ScopeRef::Enum, r.enumeration = as<EnumTree>(s->tree);
+    r.cls = in;
     return r;
   case SymbolKind::Typedef: {
     // A member of an instance: the instance decides.
