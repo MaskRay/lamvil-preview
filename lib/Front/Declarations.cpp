@@ -872,23 +872,29 @@ void Declarations::makeParameters(Fn &f) {
 
 bool Declarations::enterOutline(Cx &cx, const FunctionTree &t) {
   if (t.owner && t.owner->function) {
-    if (!t.owner->is_lambda || !enterOutline(cx, *t.owner->function))
+    if (!enterOutline(cx, *t.owner->function))
       return false;
-    // Copies can be const: then the parser knows neither the variables around the lambda nor *this.
-    const LambdaTree &l = *t.owner->lambda;
-    if (std::ranges::any_of(l.captures, &CaptureTree::is_star_this))
-      return false;
-    // Completion takes their types without that const.
-    if (!u.cursor && (l.captures_by_copy ||
-                      std::ranges::any_of(l.captures, [](const CaptureTree &c) { return c.name && !c.by_reference; })))
-      for (const Env *e = cx.env; e && e->kind == Env::OfFrame; e = e->outer)
-        e->frame->is_hidden = true;
-    // [x = f()]
-    if (u.cursor && l.own) {
-      Env *const env = u.arena.create<Env>(Env::OfFrame);
-      env->outer = cx.env, env->frame = createFrame(u, *l.own, nullptr);
-      env->frame->is_outline = true;
-      cx.env = env;
+    // int a; struct S { char (&f())[sizeof(a)]; }; names variables of the function, but has another *this.
+    if (!t.owner->is_lambda) {
+      cx.this_type = QualType();
+    } else {
+      // Copies can be const: then the parser knows neither the variables around the lambda nor *this.
+      const LambdaTree &l = *t.owner->lambda;
+      if (std::ranges::any_of(l.captures, &CaptureTree::is_star_this))
+        return false;
+      // Completion takes their types without that const.
+      if (!u.cursor && (l.captures_by_copy || std::ranges::any_of(l.captures, [](const CaptureTree &c) {
+                          return c.name && !c.by_reference;
+                        })))
+        for (const Env *e = cx.env; e && e->kind == Env::OfFrame; e = e->outer)
+          e->frame->is_hidden = true;
+      // [x = f()]
+      if (u.cursor && l.own) {
+        Env *const env = u.arena.create<Env>(Env::OfFrame);
+        env->outer = cx.env, env->frame = createFrame(u, *l.own, nullptr);
+        env->frame->is_outline = true;
+        cx.env = env;
+      }
     }
   } else if (t.owner && !t.is_templated) {
     Class *const owner = u.lookup.classOfTree(cx, *t.owner);

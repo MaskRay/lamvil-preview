@@ -66,3 +66,15 @@ template <> int Special<int>::f() {
   using E = Identity<Special>::type;
   return sizeof(A) + sizeof(B) + sizeof(C) + sizeof(D) + E().member;
 }
+
+// A variable of the function around a local class.
+template <unsigned long> struct WithTemplate {
+  template <int> struct Inner { using type = char; };
+};
+int around() {
+  int variable = 0;
+  struct Local {
+    static int f() { return sizeof(WithTemplate<sizeof(variable)>::Inner<0>::type); }
+  };
+  return Local::f();
+}
