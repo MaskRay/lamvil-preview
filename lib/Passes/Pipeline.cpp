@@ -106,8 +106,10 @@ constexpr NamedPass all_passes[] = {
        for (uint32_t i = 0; i != first_op; ++i)
          if (c.m.types[f[OpId(i)].type].kind == TypeKind::X87)
            return;
-       if (LoopVectorize(c).run(f))
+       if (LoopVectorize(c).run(f)) {
+         expandMinMax(f, c.m, /*only_vectors=*/true);
          LowerVectors(c).run(f, first_op);
+       }
      }},
     {"strength-reduction",
      [](PassContext &c, Func &f) {
@@ -314,6 +316,8 @@ PipelineResult Pipeline::run() {
       result.error = findConstants(i);
     if (result.error.empty())
       result.error = runOn(i, passes.subspan(num_early));
+    // The code generators know a comparison and a select.
+    expandMinMax(funcs[i], m);
     if (m.functions[i].stack_protector != StackProtector::None && result.error.empty()) {
       ProtectStack(context).run(funcs[i], m.functions[i].stack_protector);
       context.arena.temp.reset();

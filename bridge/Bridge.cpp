@@ -1192,6 +1192,16 @@ OpId Importer::importInst(Instruction &i) {
     break;
   }
 
+  if (auto *minmax = dyn_cast<MinMaxIntrinsic>(&i);
+      minmax && i.getType()->isIntegerTy() && i.getType()->getIntegerBitWidth() <= 64) {
+    operands = {use(minmax->getLHS()), use(minmax->getRHS())};
+    const llvm::Intrinsic::ID id = minmax->getIntrinsicID();
+    return create(id == llvm::Intrinsic::smin   ? Opcode::SMin
+                  : id == llvm::Intrinsic::smax ? Opcode::SMax
+                  : id == llvm::Intrinsic::umin ? Opcode::UMin
+                                                : Opcode::UMax,
+                  i, 0, 0);
+  }
   if (auto *cb = dyn_cast<CallBase>(&i)) {
     for (Value *v : cb->args())
       operands.push_back(use(v));
